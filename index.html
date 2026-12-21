@@ -260,7 +260,7 @@ html.dark #srMenu{background:#0f172a;color:#e2e8f0;border-color:#334155}
                   OUBD Inventory Management System
                 </h1>
                 <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-200 border border-brand-200 dark:border-brand-700">
-                  v1.1
+                  v22
                 </span>
               </div>
               <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -2279,6 +2279,7 @@ function splitItemDesc(raw, m) {
         importPhase = "refreshing dashboard";
         updateSyncUI();
         refreshAllViews();
+        keepReport(type);
         ui.finish(
           true,
           `<div class="text-emerald-700 dark:text-emerald-300 font-bold">✓ ${validRecords.length.toLocaleString()} valid ${type} records synced</div>
@@ -2476,7 +2477,64 @@ function splitItemDesc(raw, m) {
       showToast(`Sample dataset generated for ${demoOutlets.length} stores.`, "success");
     }
 
+    // ---- Keep uploaded reports across page refresh (IndexedDB) ----
+    const KEEP_CHUNK = 50000;
+    let keepQueue = Promise.resolve(), keepBusy = 0;
+    const keepDb = () => new Promise((res, rej) => { const q = indexedDB.open("oubd_ims_reports", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    const keepRun = (db, mode, fn) => new Promise((res, rej) => { const tx = db.transaction("kv", mode), q = fn(tx.objectStore("kv")); tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => rej(tx.error); });
+    function keepJob(job) {
+      keepBusy++;
+      keepQueue = keepQueue.then(async () => { const db = await keepDb(); try { await job(db); } finally { db.close(); } })
+        .catch(e => { console.error("Report storage:", e); showToast("Could not save the data in this browser (storage full or blocked). It will be lost on refresh.", "error"); })
+        .finally(() => keepBusy--);
+    }
+    const keepDrop = (db, type) => keepRun(db, "readwrite", st => { st.delete("meta:" + type); st.delete(IDBKeyRange.bound(type + ":", type + ":\uffff")); });
+    function keepReport(type) {
+      const rows = appState[type], meta = { fileName: (appState.fileNames || {})[type], columns: (appState.sourceColumns || {})[type] || [], bounds: type === "sales" ? appState.salesBounds : null };
+      keepJob(async db => {
+        await keepDrop(db, type);
+        let n = 0;
+        for (let i = 0; i < rows.length; i += KEEP_CHUNK, n++) await keepRun(db, "readwrite", st => st.put(rows.slice(i, i + KEEP_CHUNK), type + ":" + n));
+        await keepRun(db, "readwrite", st => st.put({ ...meta, chunks: n, count: rows.length }, "meta:" + type));
+        showToast(`${type} data saved. It will stay after refresh.`, "success");
+      });
+    }
+    function keepClear() { keepJob(db => keepRun(db, "readwrite", st => st.clear())); }
+    async function restoreReports() {
+      let db;
+      try {
+        db = await keepDb();
+        const pool = new Map(); let restored = 0;
+        for (const type of ["stock", "sales", "receive", "transfer"]) {
+          const meta = await keepRun(db, "readonly", st => st.get("meta:" + type));
+          if (!meta) continue;
+          const rows = [];
+          for (let n = 0; n < meta.chunks; n++) {
+            const part = await keepRun(db, "readonly", st => st.get(type + ":" + n));
+            for (const r of part) {
+              for (const k in r) if (typeof r[k] === "string") { const v = pool.get(r[k]); if (v === undefined) pool.set(r[k], r[k]); else r[k] = v; }
+              if (r.outlet) uploadedStoreNames.add(r.outlet);
+              rows.push(r);
+            }
+          }
+          if (rows.length !== meta.count || (appState.synced[type] && !appState._isDemoData)) continue;   // a newer upload wins
+          appState[type] = rows; appState.synced[type] = true; restored++;
+          appState.fileNames = Object.assign(appState.fileNames || {}, { [type]: meta.fileName });
+          appState.sourceColumns = Object.assign(appState.sourceColumns || {}, { [type]: meta.columns });
+          if (type === "sales" && meta.bounds) {
+            appState.salesBounds = meta.bounds;
+            [["saleStartDateInput", "min"], ["saleEndDateInput", "max"], ["refDateInput", "max"]].forEach(([id, k]) => { const el = document.getElementById(id); if (el && meta.bounds[k]) el.value = meta.bounds[k]; });
+          }
+        }
+        if (restored) { updateSyncUI(); refreshAllViews(); showToast("Saved data restored.", "success"); }
+      } catch (e) { console.error("Restore failed:", e); showToast("Saved data could not be loaded. Please upload the files again.", "error"); }
+      finally { if (db) db.close(); }
+    }
+    window.addEventListener("load", restoreReports);
+    window.addEventListener("beforeunload", e => { if (keepBusy) { e.preventDefault(); e.returnValue = ""; } });
+
     function clearAllData() {
+      keepClear();
       appState.stock = [];
       uploadedStoreNames.clear();
       appState.sales = [];
