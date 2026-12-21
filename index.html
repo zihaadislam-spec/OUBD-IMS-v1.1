@@ -260,7 +260,7 @@ html.dark #srMenu{background:#0f172a;color:#e2e8f0;border-color:#334155}
                   OUBD Inventory Management System
                 </h1>
                 <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-200 border border-brand-200 dark:border-brand-700">
-                  v1.2
+                  v22
                 </span>
               </div>
               <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -8734,6 +8734,22 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
 .kpi-move h3{font-size:clamp(16px,2.4vw,23px)!important;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:640px){#topFilters>.kpi-move{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<style>
+#topFilters>div:nth-child(1){display:flex;gap:10px}
+#topFilters>div:nth-child(1)>div:last-child{gap:4px;padding:4px;background:#fff;border:1px solid #e0e7ff;border-radius:99px}
+#topFilters>div:nth-child(1) button{border:0;padding:7px 14px}
+#topFilters>div:nth-child(1) #resetAllBtn{background:#fff1f2;margin-left:8px}
+#topFilters>div:nth-child(2){order:2;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+#topFilters>div:nth-child(3){order:3}
+#topFilters>.kpi-move{order:4}
+#topFilters>div:nth-child(2) label{text-transform:none;letter-spacing:0;font-size:12px;color:#475569}
+#topFilters>div:nth-child(2) input,#topFilters>div:nth-child(2) button{height:44px;border:1px solid #cbd5e1}
+#topFilters input[type=date]{background:#eef2ff!important;border-color:#a5b4fc!important;color:#312e81;cursor:pointer}
+#topFilters :focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
+.kpi-move>div::after{content:none!important}
+.kpi-move>div{padding:16px 18px!important}
+@media(max-width:640px){#topFilters>div:nth-child(1)>div:last-child{border-radius:16px}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-800">
 
@@ -9507,8 +9523,12 @@ By Sold Qty
     const dropSet = () => state.dropScope === 'table' ? (state.colFilters[state.activeDropdown] ||= new Set()) : state.filters[state.activeDropdown];
     const dropApply = () => { if (state.dropScope === 'table') { state.currentPage = 1; rebuildTable(); } else applyFiltersAndRender(); };
     const labelOf = (o) => state.dropScope === 'table' ? optLabel(state.activeDropdown, o) : o;
+    function bdRows() {
+      const d = state.bd ||= { startDate: '', endDate: '' };
+      return d.startDate || d.endDate ? state.rawData.filter(r => (!d.startDate || r.date >= d.startDate) && (!d.endDate || r.date <= d.endDate)) : state.rawData;
+    }
     function getTableOptions(field) {
-      const set = new Set(), rows = state.filteredData;
+      const set = new Set(), rows = bdRows();
       const act = Object.entries(state.colFilters).filter(([k, v]) => k !== field && v.size);
       outer: for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
@@ -9931,7 +9951,7 @@ By Sold Qty
       state.shown = 200; const sc = document.getElementById('tblScroll'); if (sc) sc.scrollTop = 0;
       const act = Object.entries(state.colFilters).filter(([, v]) => v.size);
       const term = state.tableSearch.toLowerCase().trim();
-      let rows = state.filteredData;
+      let rows = bdRows();
       if (act.length || term) {
         rows = rows.filter(r => {
           for (let i = 0; i < act.length; i++) if (!act[i][1].has(String(r[act[i][0]]))) return false;
@@ -10042,10 +10062,10 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       if (!el) {
         el = document.createElement('div'); el.id = 'colPick'; el.className = 'px-4 sm:px-5 py-3 space-y-2';
         document.getElementById('colFilterBar').before(el);
-        el.onchange = (ev) => { const k = ev.target.dataset.d; if (!k) return; state.filters[k] = ev.target.value; state.rng = ''; state.currentPage = 1; applyFiltersAndRender(); };
+        el.onchange = (ev) => { const k = ev.target.dataset.d; if (!k) return; (state.bd ||= {})[k] = ev.target.value; state.rng = ''; state.currentPage = 1; rebuildTable(); };
         el.onclick = (ev) => {
           const d = ev.target.dataset;
-          if (d.rng) { [state.filters.startDate, state.filters.endDate] = rangeOf(d.rng); state.rng = d.rng; applyFiltersAndRender(); return; }
+          if (d.rng) { const [x, y] = rangeOf(d.rng); state.bd = { startDate: x, endDate: y }; state.rng = d.rng; rebuildTable(); return; }
           if (d.tog) { pick.open = pick.open === d.tog ? '' : d.tog; colBar(); return; }
           if (d.by) { state.tableView = 'summary'; pick.dims = d.by.split(','); }
           else if (d.k) {
@@ -10065,7 +10085,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       const dates = document.querySelectorAll('#topFilters input[type="date"]');
       if (dates.length === 2) { dates[0].value = f.startDate || ''; dates[1].value = f.endDate || ''; }
       el.innerHTML = `<div class="rb"><div class="rb-date"><div class="rb-g"><small>Date range</small><div>${[['1', 'Last day'], ['7', '7D'], ['30', '30D'], ['m', 'This month'], ['pm', 'Last month'], ['y', 'This year'], ['all', 'All']].map(p => `<button type="button" data-rng="${p[0]}" class="rb-c ${state.rng === p[0] ? 'on' : ''}">${p[1]}</button>`).join('')}</div></div>
-        <label>From<input type="date" data-d="startDate" value="${f.startDate || ''}"></label><label>To<input type="date" data-d="endDate" value="${f.endDate || ''}"></label></div><div class="rb-row">${grp('Product', [['category', 'Category'], ['subcategory', 'Sub Category'], ['subsubcategory', 'Sub Sub'], ['styleCode', 'Style'], ['colour', 'Color'], ['size', 'Size'], ['mrp', 'MRP']])}${grp('Time', [['date', 'Date'], ['month', 'Month'], ['year', 'Year']])}${grp('Outlet', [['store', 'Outlet'], ['store,month', 'Outlet × Month']])}</div>
+        <label>From<input type="date" data-d="startDate" value="${(state.bd || {}).startDate || ''}"></label><label>To<input type="date" data-d="endDate" value="${(state.bd || {}).endDate || ''}"></label></div><div class="rb-row">${grp('Product', [['category', 'Category'], ['subcategory', 'Sub Category'], ['subsubcategory', 'Sub Sub'], ['styleCode', 'Style'], ['colour', 'Color'], ['size', 'Size'], ['mrp', 'MRP']])}${grp('Time', [['date', 'Date'], ['month', 'Month'], ['year', 'Year']])}${grp('Outlet', [['store', 'Outlet'], ['store,month', 'Outlet × Month']])}</div>
         <div class="rb-act"><button type="button" data-tog="cols" class="rb-t ${pick.open === 'cols' ? 'on' : ''}">▦ Columns (${on.length}) ▾</button><button type="button" data-tog="filters" class="rb-t ${pick.open === 'filters' ? 'on' : ''}">⧩ Column filters${nf ? ' (' + nf + ')' : ''} ▾</button></div>
         ${pick.open === 'cols' ? `<div class="rb-pan">${raw ? sec('Columns', RAW_VIEW) : sec('Group by', DIMS) + sec('Measures', MEAS)}</div>` : ''}</div>`;
       document.getElementById('colFilterBar').style.display = pick.open === 'filters' ? '' : 'none';
@@ -10131,21 +10151,24 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       if (buf.length) parts.push(buf.join('\n'));
       const url = URL.createObjectURL(new Blob(parts, { type: 'text/csv;charset=utf-8;' }));
       const a = document.createElement('a');
-      a.href = url; a.download = `sales_${state.tableView}_${state.filters.startDate || 'all'}_to_${state.filters.endDate || 'all'}.csv`;
+      a.href = url; a.download = `sales_${state.tableView}_${(state.bd || {}).startDate || 'all'}_to_${(state.bd || {}).endDate || 'all'}.csv`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
       showToast('Filtered CSV report downloaded!');
     }
 
-    function resetAllFilters(rerender = true) {
+    function resetAllFilters(rerender = true, keepTable = false) {
       state.filters.store.clear();
       state.filters.category.clear();
       state.filters.subcategory.clear();
       state.filters.subsubcategory.clear();
       state.filters.item.clear();
+      if (!keepTable) {
       state.colFilters = {};
       state.sort = { col: null, dir: 'asc' };
       state.tableSearch = '';
       document.getElementById('tableSearchInput').value = '';
+        state.bd = { startDate: '', endDate: '' }; state.rng = '';
+      }
       state.trend = { custom: false, start: '', end: '' };
       setFullDateBounds();
       if (rerender) applyFiltersAndRender();
@@ -10221,7 +10244,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       });
 
       // Reset All
-      document.getElementById('resetAllBtn').addEventListener('click', () => resetAllFilters(true));
+      document.getElementById('resetAllBtn').addEventListener('click', () => resetAllFilters(true, true));
 
       // Dropdown Triggers
       document.querySelectorAll('.dropdown-trigger').forEach(btn => {
@@ -10418,6 +10441,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       });
     })();
 <\/script>
+<script>document.addEventListener('click',e=>{if(e.target.matches('input[type=date]'))try{e.target.showPicker()}catch(_){}});<\/script>
 </body>
 </html></script>
 <script id="brokenSizeSrc" type="text/plain"><!DOCTYPE html>
