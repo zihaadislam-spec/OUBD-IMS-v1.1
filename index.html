@@ -321,12 +321,12 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
             <button type="button" id="sidebarCollapseBtn" onclick="toggleSidebarCollapse()" class="sidebar-toggle p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Collapse sidebar" aria-label="Collapse sidebar"><i data-lucide="panel-left-close" class="w-4 h-4"></i></button>
           </div>
           <nav class="flex flex-col items-stretch gap-1 p-1">
-          <button title="Data Sync & Upload Hub" aria-label="Data Sync & Upload Hub" onclick="switchTab('sync')" id="nav-sync" class="nav-tab flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <button title="Data Sync & Upload Hub" aria-label="Data Sync & Upload Hub" onclick="switchTab('sync')" id="nav-sync" class="nav-tab tab-pill-active flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all hover:text-slate-900 dark:hover:text-white">
             <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
             <span>Data Sync &amp; Upload Hub</span>
             <span id="syncBadge" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-brand-100 text-brand-800 dark:bg-brand-900/70 dark:text-brand-200">0/3</span>
           </button>
-          <button title="Stock & Sale Analyzer" aria-label="Stock & Sale Analyzer" onclick="switchTab('analyzer')" id="nav-analyzer" class="nav-tab tab-pill-active flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all">
+          <button title="Stock & Sale Analyzer" aria-label="Stock & Sale Analyzer" onclick="switchTab('analyzer')" id="nav-analyzer" class="nav-tab text-slate-600 dark:text-slate-300 flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all">
             <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
             <span>Stock &amp; Sale Analyzer</span>
           </button>
@@ -368,7 +368,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
     <!-- =================================================================== -->
     <!-- TAB 1: DATA SYNC & UPLOAD HUB                                       -->
     <!-- =================================================================== -->
-    <section id="tab-sync" class="tab-section hidden space-y-5 animate-fade-up">
+    <section id="tab-sync" class="tab-section space-y-5 animate-fade-up">
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-soft">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
@@ -500,7 +500,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
     <!-- =================================================================== -->
     <!-- TAB 2: STOCK & SALE ANALYZER (UPGRADED v10 UX/UI)                   -->
     <!-- =================================================================== -->
-    <section id="tab-analyzer" class="tab-section space-y-4 animate-fade-up">
+    <section id="tab-analyzer" class="tab-section hidden space-y-4 animate-fade-up">
 
       <!-- Modern Glassmorphic Filter & KPI Command Bar -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-soft space-y-3.5">
@@ -2564,20 +2564,146 @@ function splitItemDesc(raw, m) {
       };
     }
     let cloudBusy = false;
-    async function cloudPrivate(silent) {
-      let pass = sessionStorage.getItem("oubd_sp");
-      if (!pass) { if (silent) return null; pass = prompt("Sync password"); if (!pass) return null; }
-      const r = await fetch("/api/sync", { method: "POST", headers: { "x-sync-password": pass } });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) sessionStorage.removeItem("oubd_sp");
-      if (!r.ok) { showToast(d.error || "Cloud sync failed (" + r.status + ")", "error"); return null; }
-      sessionStorage.setItem("oubd_sp", pass);
-      return d.files || {};
+    function cloudStyles() {
+      if (document.getElementById("cs-style")) return;
+      const st = document.createElement("style"); st.id = "cs-style";
+      st.textContent = `
+.cs-back{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.45);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:csf .18s ease-out}
+.cs-card{width:380px;max-width:100%;background:#fff;color:#0f172a;border-radius:22px;padding:26px 24px 22px;box-shadow:0 30px 70px -20px rgba(15,23,42,.55);animation:csu .22s cubic-bezier(.2,.9,.3,1.1)}
+.cs-ico{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#6366f1,#4338ca);color:#fff;display:grid;place-items:center;font-size:24px;margin:0 auto 14px;box-shadow:0 10px 24px -8px rgba(79,70,229,.6)}
+.cs-card h3{font-size:18px;font-weight:800;text-align:center}
+.cs-card p{font-size:12.5px;color:#64748b;text-align:center;margin:4px 0 16px;line-height:1.5}
+.cs-field{position:relative}
+.cs-field input{width:100%;height:46px;padding:0 44px 0 14px;border:1.5px solid #cbd5e1;border-radius:13px;font-size:14px;background:#f8fafc;color:#0f172a;outline:none;transition:.15s}
+.cs-field input:focus{border-color:#6366f1;background:#fff;box-shadow:0 0 0 4px rgba(99,102,241,.15)}
+.cs-field button{position:absolute;right:6px;top:6px;width:34px;height:34px;border:0;background:transparent;border-radius:9px;cursor:pointer;font-size:16px;color:#64748b}
+.cs-field button:hover{background:#eef2ff}
+.cs-rem{display:flex;gap:8px;align-items:center;margin:12px 2px 0;font-size:12.5px;color:#475569;cursor:pointer;user-select:none}
+.cs-rem input{width:16px;height:16px;accent-color:#4f46e5}
+.cs-err{min-height:18px;margin:8px 2px 0;font-size:12.5px;font-weight:600;color:#e11d48}
+.cs-act{display:flex;gap:10px;margin-top:10px}
+.cs-act button{flex:1;height:44px;border-radius:13px;font-size:13.5px;font-weight:700;border:0;cursor:pointer;transition:.15s}
+.cs-go{background:#4f46e5;color:#fff}.cs-go:hover{background:#4338ca}.cs-go:disabled{opacity:.6;cursor:wait}
+.cs-no{background:#f1f5f9;color:#475569}.cs-no:hover{background:#e2e8f0}
+.cs-panel{position:fixed;right:16px;bottom:16px;z-index:9998;width:390px;max-width:calc(100vw - 32px);background:#fff;color:#0f172a;border:1px solid #e0e7ff;border-radius:20px;padding:16px 16px 14px;box-shadow:0 24px 60px -18px rgba(15,23,42,.45);animation:csu .25s ease-out}
+.cs-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.cs-title{font-size:14.5px;font-weight:800}
+.cs-sub{font-size:12px;color:#64748b;margin-top:2px;line-height:1.4}
+.cs-x{border:0;background:#f1f5f9;color:#475569;width:28px;height:28px;border-radius:9px;font-size:18px;line-height:1;cursor:pointer}
+.cs-note{margin:10px 0 2px;padding:9px 11px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12px;line-height:1.45}
+.cs-rows{margin-top:10px;display:grid;gap:10px}
+.cs-line{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}
+.cs-line b{font-weight:700}
+.cs-line span{color:#64748b;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-bar{height:7px;border-radius:99px;background:#eef2ff;overflow:hidden;margin-top:5px}
+.cs-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#6366f1,#818cf8);transition:width .35s ease}
+.cs-row.read .cs-bar i{background:linear-gradient(90deg,#10b981,#34d399)}
+.cs-row.ok .cs-bar i{width:100%!important;background:#10b981}.cs-row.ok .cs-line span{color:#047857;font-weight:700}
+.cs-row.same .cs-bar i{width:100%!important;background:#94a3b8}
+.cs-row.err .cs-bar i{width:100%!important;background:#f43f5e}.cs-row.err .cs-line span{color:#e11d48;font-weight:700}
+.cs-row.off{opacity:.55}
+.cs-row.ind .cs-bar i{width:40%!important;animation:csi 1.1s ease-in-out infinite}
+html.dark .cs-card,html.dark .cs-panel{background:#0f172a;color:#e2e8f0;border-color:#1e293b}
+html.dark .cs-field input{background:#1e293b;border-color:#334155;color:#e2e8f0}
+html.dark .cs-no,html.dark .cs-x{background:#1e293b;color:#cbd5e1}
+html.dark .cs-bar{background:#1e293b}html.dark .cs-card p,html.dark .cs-sub,html.dark .cs-rem{color:#94a3b8}
+@keyframes csf{from{opacity:0}to{opacity:1}}@keyframes csu{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes csi{0%{margin-left:-40%}100%{margin-left:100%}}`;
+      document.head.appendChild(st);
     }
+    // Modern password dialog. verify(pass, remember) resolves to an error text, or null when the password worked.
+    function cloudAsk(verify) {
+      cloudStyles();
+      return new Promise(resolve => {
+        const m = document.createElement("div"); m.className = "cs-back";
+        m.innerHTML = `<form class="cs-card" autocomplete="off"><div class="cs-ico">&#128274;</div><h3>Unlock Cloud Sync</h3>
+          <p>Enter the sync password to download your Stock, Sales and Transfer reports.</p>
+          <div class="cs-field"><input type="password" id="csPass" placeholder="Password" autocomplete="current-password" required><button type="button" id="csEye" aria-label="Show password" title="Show / hide">&#128065;</button></div>
+          <label class="cs-rem"><input type="checkbox" id="csRem" checked> Remember on this device for 30 days</label>
+          <div class="cs-err" id="csErr" role="alert"></div>
+          <div class="cs-act"><button type="button" class="cs-no" id="csNo">Cancel</button><button type="submit" class="cs-go" id="csGo">Unlock &amp; Sync</button></div></form>`;
+        document.body.appendChild(m);
+        const $ = id => m.querySelector("#" + id), inp = $("csPass"), go = $("csGo"), err = $("csErr");
+        inp.focus();
+        $("csEye").onclick = () => { inp.type = inp.type === "password" ? "text" : "password"; inp.focus(); };
+        const close = v => { m.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+        const onKey = e => { if (e.key === "Escape") close(false); };
+        document.addEventListener("keydown", onKey);
+        $("csNo").onclick = () => close(false);
+        m.addEventListener("mousedown", e => { if (e.target === m) close(false); });
+        m.querySelector("form").onsubmit = async e => {
+          e.preventDefault();
+          if (!inp.value) return;
+          go.disabled = true; go.textContent = "Checking…"; err.textContent = "";
+          let msg; try { msg = await verify(inp.value, $("csRem").checked); } catch (x) { msg = "Could not connect. Check your internet and try again."; }
+          if (msg) { err.textContent = msg; go.disabled = false; go.textContent = "Unlock & Sync"; inp.select(); } else close(true);
+        };
+      });
+    }
+    // Password -> server returns a signed 30-day (or 12-hour) key, so the password is never stored in the browser.
+    async function cloudPrivate(silent) {
+      const call = async hdr => { const r = await fetch("/api/sync", { method: "POST", headers: hdr }); return { r, d: await r.json().catch(() => ({})) }; };
+      let tok = localStorage.getItem("oubd_st") || sessionStorage.getItem("oubd_st");
+      if (tok && Number(tok.split(".")[0]) <= Date.now()) tok = null;
+      if (tok) {
+        const { r, d } = await call({ "x-sync-token": tok });
+        if (r.ok) return d.files || {};
+        if (r.status !== 401) { if (!silent) showToast(d.error || "Cloud sync failed (" + r.status + ")", "error"); return null; }
+        localStorage.removeItem("oubd_st"); sessionStorage.removeItem("oubd_st");
+      }
+      if (silent) return null;
+      let files = null;
+      const ok = await cloudAsk(async (pass, remember) => {
+        const { r, d } = await call({ "x-sync-password": pass, "x-sync-remember": remember ? "1" : "0" });
+        if (r.status === 401) return "Wrong password. Please try again.";
+        if (!r.ok) return d.error || "Could not connect (" + r.status + ").";
+        (remember ? localStorage : sessionStorage).setItem("oubd_st", d.token);
+        files = d.files || {}; return null;
+      });
+      return ok ? files : null;
+    }
+    // Progress card: shows every file, what it is doing right now, and warns when a file is big.
+    function cloudPanel(rows, silent) {
+      cloudStyles();
+      const el = document.createElement("div"); el.className = "cs-panel";
+      const big = rows.some(r => r.on && r.size > 20 * 1048576);
+      el.innerHTML = `<div class="cs-head"><div><div class="cs-title">&#9729; Cloud Sync</div><div class="cs-sub" data-s>Connecting…</div></div><button class="cs-x" data-x hidden aria-label="Close">&times;</button></div>
+        ${big ? '<div class="cs-note">&#9203; A large file is included. Reading it can take a few minutes. Please keep this tab open. You can use other modules while it works.</div>' : ""}
+        <div class="cs-rows">${rows.map(r => `<div class="cs-row ${r.on ? "" : "off"}" data-k="${r.k}"><div class="cs-line"><b>${r.l}</b><span data-t>${r.on ? "Waiting…" : "Not in cloud yet"}</span></div><div class="cs-bar"><i></i></div></div>`).join("")}</div>`;
+      const sub = el.querySelector("[data-s]"), t0 = Date.now(); let base = "Connecting…", timer = null;
+      const secs = () => { const s = Math.round((Date.now() - t0) / 1000); return s >= 60 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : s + "s"; };
+      const paint = () => { sub.textContent = base + " · " + secs(); };
+      const q = k => el.querySelector(`[data-k="${k}"]`);
+      const api = {
+        show() { if (!el.isConnected) { document.body.appendChild(el); timer = setInterval(paint, 1000); paint(); } },
+        status(t) { base = t; if (el.isConnected) paint(); },
+        row(k, state, text, pct) {
+          const r = q(k); if (!r) return;
+          r.className = "cs-row " + state;
+          r.querySelector("[data-t]").textContent = text;
+          r.querySelector("i").style.width = pct == null ? "0%" : pct + "%";
+        },
+        mirror(k, start) {   // copy the real reading progress of the Data Hub card
+          const box = document.getElementById("hubload-" + k); if (!box) return;
+          const bar = box.querySelector(".hub-bar"), stage = box.querySelector(".hub-stage");
+          const p = bar ? parseFloat(bar.style.width) : NaN, s = Math.round((Date.now() - start) / 1000);
+          api.row(k, "read", `${stage ? stage.textContent : "Reading…"} · ${s}s`, isNaN(p) ? 5 : p);
+        },
+        finish(text, ok) {
+          clearInterval(timer); sub.textContent = text + " · " + secs();
+          const x = el.querySelector("[data-x]"); x.hidden = false; x.onclick = () => el.remove();
+          if (ok) setTimeout(() => { el.style.transition = "opacity .4s"; el.style.opacity = "0"; setTimeout(() => el.remove(), 450); }, 7000);
+        }
+      };
+      if (!silent) api.show();
+      return api;
+    }
+    const cloudMB = n => (n / 1048576).toFixed(1) + " MB";
     async function cloudSync(silent) {
       const c = cloudCfg(); let priv = null, list = CLOUD_TYPES.filter(([k]) => c[k]);
-      if (cloudBusy) return; cloudBusy = true; c.sig = c.sig || {};
-      let done = 0, same = 0;
+      if (cloudBusy) { if (!silent) showToast("Cloud sync is already running.", "info"); return; }
+      cloudBusy = true; c.sig = c.sig || {};
+      let done = 0, same = 0, failed = 0, P = null;
       try {
         if (!list.length) {   // no manual links: use the private cloud storage (password)
           priv = await cloudPrivate(silent);
@@ -2585,25 +2711,50 @@ function splitItemDesc(raw, m) {
           list = CLOUD_TYPES.filter(([k]) => priv[k]);
           if (!list.length) { showToast("No files found in cloud storage. Upload stock/sales/transfer files first.", "error"); return; }
         }
+        P = cloudPanel(CLOUD_TYPES.map(([k, l]) => ({ k, l, on: list.some(x => x[0] === k), size: priv && priv[k] ? priv[k].size : 0 })), silent);
+        P.status("Checking cloud files");
         for (const [type, label] of list) {
           try {
-            if (hubIsBusy(type)) continue;
-            const r = await fetch(priv ? priv[type].url : c[type], { cache: "no-store" });
+            if (hubIsBusy(type)) { P.row(type, "same", "Already being read"); continue; }
+            if (priv && c.sig[type] === priv[type].sig && appState.synced[type]) { same++; P.row(type, "same", "Already up to date"); continue; }
+            P.show();
+            const f = priv ? priv[type] : null;
+            P.status(`Downloading ${label.toLowerCase()}${f ? " (" + cloudMB(f.size) + ")" : ""}`);
+            P.row(type, "dl ind", "Starting download…");
+            const r = await fetch(priv ? f.url : c[type], { cache: "no-store" });
             if (!r.ok) throw new Error("HTTP " + r.status);
-            const sig = priv ? priv[type].sig : r.headers.get("etag") || r.headers.get("last-modified") || r.headers.get("content-length") || "";
-            if (sig && c.sig[type] === sig && appState.synced[type]) { same++; r.body && r.body.cancel(); continue; }
-            showToast(`Downloading ${label.toLowerCase()} from cloud...`, "info");
-            const blob = await r.blob(), ct = r.headers.get("content-type") || "";
-            let name = priv ? priv[type].name : decodeURIComponent((c[type].split("?")[0].split("/").pop() || type)).replace(/[^\w.\- ]/g, "_");
+            const sig = priv ? f.sig : (r.headers.get("etag") || r.headers.get("last-modified") || r.headers.get("content-length") || "");
+            if (!priv && sig && c.sig[type] === sig && appState.synced[type]) { same++; r.body && r.body.cancel(); P.row(type, "same", "Already up to date"); continue; }
+            const total = f ? f.size : (+r.headers.get("content-length") || 0), parts = []; let got = 0;
+            if (r.body && r.body.getReader) {
+              const rd = r.body.getReader();
+              for (;;) {
+                const { done: fin, value } = await rd.read(); if (fin) break;
+                parts.push(value); got += value.length;
+                P.row(type, total ? "dl" : "dl ind", total ? `Downloading ${Math.round(got / total * 100)}% · ${cloudMB(got)} / ${cloudMB(total)}` : `Downloading ${cloudMB(got)}`, total ? got / total * 100 : null);
+              }
+            } else parts.push(new Uint8Array(await r.arrayBuffer()));
+            const blob = new Blob(parts), ct = r.headers.get("content-type") || "";
+            let name = priv ? f.name : decodeURIComponent((c[type].split("?")[0].split("/").pop() || type)).replace(/[^\w.\- ]/g, "_");
             if (!/\.(xlsx|xls|csv|txt)$/i.test(name)) name += /csv/.test(ct) ? ".csv" : ".xlsx";
-            await handleFileUpload({ target: { files: [new File([blob], name, { type: blob.type })], value: "" } }, type);
+            P.status(`Reading ${label.toLowerCase()}. Large files take a few minutes`);
+            const before = appState[type], t1 = Date.now();
+            P.row(type, "read", "Reading file…", 5);
+            const poll = setInterval(() => P.mirror(type, t1), 500);
+            try { await handleFileUpload({ target: { files: [new File([blob], name, { type: blob.type })], value: "" } }, type); }
+            finally { clearInterval(poll); }
+            if (appState[type] === before) throw new Error("File could not be read. See the report card for details.");
             c.sig[type] = sig; localStorage.setItem("oubd_cloud", JSON.stringify(c)); done++;
+            P.row(type, "ok", `Done · ${(appState[type] || []).length.toLocaleString()} rows`);
           } catch (e) {
-            console.error("Cloud sync", type, e);
-            showToast(`${label}: could not download from the cloud link. Check the link and that it allows browser access (CORS).`, "error");
+            failed++; console.error("Cloud sync", type, e);
+            P && P.row(type, "err", "Failed");
+            showToast(`${label}: ${e.message || "could not download"}. ${priv ? "" : "Check the link and that it allows browser access (CORS)."}`, "error");
           }
         }
-        if (!silent || done) showToast(done ? `Cloud sync finished: ${done} file(s) updated.` : same ? "Cloud files are already up to date." : "Nothing was synced.", done || same ? "success" : "info");
+        const sum = failed ? `${done} updated, ${failed} failed` : done ? `Finished. ${done} file${done > 1 ? "s" : ""} updated` : same ? "Everything is already up to date" : "Nothing was synced";
+        if (P) P.finish(sum, !failed);
+        if (!silent || done) showToast(sum + ".", failed ? "error" : "success");
       } finally { cloudBusy = false; }
     }
     function clearAllData() {
