@@ -12,8 +12,10 @@ export default async function handler(req, res) {
 
   try {
     const files = {};
-    for (const type of ['stock', 'sales', 'transfer']) {
-      const { blobs } = await list({ prefix: type + '.' });
+    const names = { stock: ['stock'], sales: ['sales', 'sale'], transfer: ['transfer'] };
+    for (const type of Object.keys(names)) {
+      let blobs = [];
+      for (const n of names[type]) blobs = blobs.concat((await list({ prefix: n + '.' })).blobs);
       const latest = blobs.sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt))[0];
       if (!latest) continue;
       const validUntil = Date.now() + 10 * 60 * 1000;
