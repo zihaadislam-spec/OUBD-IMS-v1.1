@@ -283,6 +283,8 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
 #tab-barcode .ss-btn{height:34px;padding:0 12px}
 </style>
 <script>document.addEventListener('DOMContentLoaded',function(){var bar=document.querySelector('#tab-barcode .ss-toolbar'),se=document.querySelector('#tab-barcode .ss-search');if(!bar||!se||se.parentNode.classList.contains('ss-row'))return;var row=document.createElement('div');row.className='ss-row';se.before(row);row.appendChild(se);[].slice.call(bar.children).forEach(function(c){if(!c.classList.contains('ss-sp'))row.appendChild(c);});bar.remove();});</script>
+<style>.sr-q{display:block;font-size:10px;font-weight:700;opacity:.8}.fi{display:flex;flex-direction:column;gap:4px}.fi-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11px}.fi-row b{font-size:9px;text-transform:uppercase;color:#7c3aed;min-width:62px}.fi-chip{padding:2px 9px;border-radius:99px;background:#ede9fe;color:#5b21b6;font-weight:700}.fi-more{font-weight:700;color:#64748b}</style>
+<style>div:has(> #kpiTotalSell){display:none!important}.fi{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:6px 20px!important}.fi-row{flex-wrap:nowrap!important;gap:6px!important;max-width:100%;overflow:hidden}.fi-row b{min-width:0!important;margin-right:2px}.fi-chip{white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}</style>
 </head>
 <body class="min-h-screen antialiased selection:bg-brand-600 selection:text-white">
 
@@ -1926,6 +1928,14 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
       };
     }
 
+    function makeInlineReader() {
+      const w = { onmessage: null, onerror: null, dead: false, terminate() { this.dead = true; },
+        postMessage(d) { setTimeout(() => { if (!w.dead && shim.onmessage) shim.onmessage({ data: d }); }, 0); } };
+      const shim = { onmessage: null, postMessage(d) { setTimeout(() => { if (!w.dead && w.onmessage) w.onmessage({ data: d }); }, 0); } };
+      new Function("self", "importScripts", "(" + oubdReportWorkerMain.toString() + ")();")(shim, function () {});
+      return w;
+    }
+
     function readExcelRowsInWorker(file, reportType, onRowsChunk, onProgress) {
       return new Promise((resolve, reject) => {
         if (typeof Worker === "undefined" || typeof Blob === "undefined") { reject(new Error("Background file processing is not supported by this browser. Please use an updated Chrome or Edge browser.")); return; }
@@ -1933,7 +1943,11 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
         const blobUrl = URL.createObjectURL(blob);
         let worker;
         try { worker = new Worker(blobUrl); }
-        catch (err) { URL.revokeObjectURL(blobUrl); reject(new Error("Could not start the background file reader: " + (err.message || err))); return; }
+        catch (err) {
+          // Some sandboxes (e.g. embedded previews) refuse Workers: run the same reader on the main thread instead.
+          try { worker = makeInlineReader(); showToast("Background reader is blocked here, using the slower built-in reader.", "info"); }
+          catch (e2) { URL.revokeObjectURL(blobUrl); reject(new Error("Could not start the file reader: " + (e2.message || err.message || e2))); return; }
+        }
         const finish = (fn, value) => { try { worker.terminate(); } catch (_) {} URL.revokeObjectURL(blobUrl); fn(value); };
         worker.onmessage = (event) => {
           const result = event.data || {};
@@ -2290,16 +2304,8 @@ function splitItemDesc(raw, m) {
 
         ui.update(92, "Updating analytics engine...", `Verified ${validRecords.length.toLocaleString()} records (${rejected.toLocaleString()} header/subtotal/invalid rows skipped).`);
         if (appState._isDemoData) {
-          appState.stock = [];
-          appState.sales = [];
-          appState.receive = [];
-          appState.transfer = [];
-          appState.synced = { stock: false, sales: false, receive: false, transfer: false };
-          uploadedStoreNames.clear();
+          dropDemo();
           validRecords.forEach(r => { if (r.outlet) uploadedStoreNames.add(r.outlet); });
-          appState._isDemoData = false;
-          ["saleStartDateInput", "saleEndDateInput"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
-          appState.salesBounds = null; appState._rcvKey = null; appState._rcvStockRef = null;
         }
         appState.mainCatFilterActive = false;
         appState.selectedMainCats.clear();
@@ -2560,6 +2566,16 @@ function splitItemDesc(raw, m) {
         showToast(`${type} data saved. It will stay after refresh.`, "success");
       });
     }
+    function dropDemo() {
+      appState.stock = []; appState.sales = []; appState.receive = []; appState.transfer = [];
+      appState.synced = { stock: false, sales: false, receive: false, transfer: false };
+      uploadedStoreNames.clear(); appState._isDemoData = false; appState.fileNames = {}; appState.sourceColumns = {};
+      appState.salesBounds = null; appState._rcvKey = null; appState._rcvStockRef = null;
+      appState.mainCatFilterActive = appState.midSubCatFilterActive = appState.subCatFilterActive = appState.outletFilterActive = appState.itemFilterActive = false;
+      ["selectedMainCats", "selectedMidSubCats", "selectedSubCats", "selectedOutlets", "selectedItems"].forEach(k => appState[k] && appState[k].clear && appState[k].clear());
+      appState.searchKeyword = "";
+      ["saleStartDateInput", "saleEndDateInput"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+    }
     function keepClear() { keepJob(db => keepRun(db, "readwrite", st => st.clear())); }
     async function restoreReports() {
       let db;
@@ -2578,7 +2594,8 @@ function splitItemDesc(raw, m) {
               rows.push(r);
             }
           }
-          if (rows.length !== meta.count || (appState.synced[type] && !appState._isDemoData)) continue;   // a newer upload wins
+          if (rows.length !== meta.count) continue;
+          if (appState._isDemoData) dropDemo(); else if (appState.synced[type]) continue;   // a newer upload wins
           appState[type] = rows; appState.synced[type] = true; restored++;
           appState.fileNames = Object.assign(appState.fileNames || {}, { [type]: meta.fileName });
           appState.sourceColumns = Object.assign(appState.sourceColumns || {}, { [type]: meta.columns });
@@ -2693,7 +2710,14 @@ html.dark .cs-bar{background:#1e293b}html.dark .cs-card p,html.dark .cs-sub,html
     }
     // Password -> server returns a signed 30-day (or 12-hour) key, so the password is never stored in the browser.
     async function cloudPrivate(silent) {
-      const call = async hdr => { const r = await fetch("/api/sync", { method: "POST", headers: hdr }); return { r, d: await r.json().catch(() => ({})) }; };
+      if (location.protocol === "file:" || /claudeusercontent|claude\.ai/.test(location.hostname)) {
+        if (!silent) showToast("Cloud Sync needs your live site. Open the Vercel link of this system (it does not work in a preview window or a downloaded file).", "error");
+        return null;
+      }
+      const call = async hdr => {
+        try { const r = await fetch("/api/sync", { method: "POST", headers: hdr }); return { r, d: await r.json().catch(() => ({})) }; }
+        catch (e) { return { r: { ok: false, status: 0 }, d: { error: "Could not reach the cloud server (/api/sync). Check your internet and that the site is deployed on Vercel." } }; }
+      };
       let tok = localStorage.getItem("oubd_st") || sessionStorage.getItem("oubd_st");
       if (tok && Number(tok.split(".")[0]) <= Date.now()) tok = null;
       if (tok) {
@@ -3551,7 +3575,9 @@ html.dark .cs-bar{background:#1e293b}html.dark .cs-card p,html.dark .cs-sub,html
 
 const SZO=['XXS','XS','S','M','L','XL','XXL','XXXL','3XL','4XL','5XL'];
 function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.length)return '';const k=z=>{const i=SZO.indexOf(z.toUpperCase());return i>=0?i:100+(parseFloat(z)||900)};e.sort((a,b)=>k(a[0])-k(b[0]));const m=Math.min(...e.map(x=>x[1]));return e.map(x=>x[0]).join(':')+' = '+e.map(x=>Math.round(x[1]/m)).join(':');}
+    let scopeInfo = { items: new Set(), colors: new Set(), styles: new Set() };
     function computeOutletAnalytics(opts) {
+      scopeInfo = { items: new Set(), colors: new Set(), styles: new Set() };
       const ctx = analyticsContext(opts);
       const { sInt, eInt, hasRange } = ctx;
 
@@ -3603,7 +3629,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
           if (!(f.cat[cat[i]] && f.mid[mid[i]] && f.sub[sub[i]] && f.item[item[i]])) continue;
           if (f.kw && !f.kw[f.hay[i]]) continue;
           e.sellQty += q;
-          { const z = S.rows[i].size || 'STD'; (e._sz || (e._sz = {}))[z] = (e._sz[z] || 0) + q; }
+          { const rw = S.rows[i], z = rw.size || 'STD'; (e._sz || (e._sz = {}))[z] = (e._sz[z] || 0) + q; if (q > 0) { scopeInfo.items.add(rw.item); scopeInfo.colors.add(rw.color); if (rw.styleCode) scopeInfo.styles.add(rw.styleCode); } }
           e._sellVal += v;
           if (d) {
             if (!e._fd || d < e._fd) e._fd = d;
@@ -3706,7 +3732,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       if (!txt) return '<div class="sr"><div class="sr-h">Sold size ratio</div><div class="sr-none">No sales</div></div>';
       const [names, nums] = txt.split(' = ').map(x => x.split(':')), max = Math.max(...names.map(z => map[z])), total = names.reduce((t, z) => t + map[z], 0);
       return `<div class="sr"><div class="sr-h"><span>Sold size ratio</span><b>${nums.join(' : ')}</b></div><div class="sr-g">${names.map((z, i) =>
-        `<div class="sr-t ${map[z] === max ? 'top' : ''}" title="${z}: ${map[z].toLocaleString()} pcs (${(map[z] / total * 100).toFixed(1)}%)"><div class="sr-bar"><i style="height:${Math.max(6, map[z] / max * 100)}%"></i></div><strong>${nums[i]}</strong><span>${z}</span></div>`).join('')}</div></div>`;
+        `<div class="sr-t ${map[z] === max ? 'top' : ''}" title="${z}: ${map[z].toLocaleString()} pcs (${(map[z] / total * 100).toFixed(1)}%)"><div class="sr-bar"><i style="height:${Math.max(6, map[z] / max * 100)}%"></i></div><strong>${nums[i]}</strong><span>${z}</span><small class="sr-q">${map[z].toLocaleString()} pcs</small></div>`).join('')}</div></div>`;
     }
     function ratioToggle() {
       let el = document.getElementById('srFilter');
@@ -3736,6 +3762,10 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
         <div class="sr-chips">${sizes.map(z => `<button type="button" data-z="${z.replace(/"/g, '&quot;')}" class="${sel.has(z) ? 'on' : ''}">${z}</button>`).join('')}</div>`;
     }
 
+    function scopeChips() {
+      const sh = (label, set, max) => { const a = [...set].filter(Boolean); if (!a.length) return ''; const more = a.length > max ? `<span class="fi-more">+${a.length - max} more</span>` : ''; return `<div class="fi-row"><b>${label}</b>${a.slice(0, max).map(x => `<span class="fi-chip">${String(x).replace(/</g, '&lt;')}</span>`).join('')}${more}</div>`; };
+      return `<div class="fi">${sh('Item', scopeInfo.items, 4)}${sh('Colour', scopeInfo.colors, 8)}${sh('Style code', scopeInfo.styles, 6)}</div>`;
+    }
     function allOutletCard(list, showRatio, tag) {
       const t = { sellQty: 0, stockQty: 0, rcvQty: 0, sell7d: 0, sell1m: 0, sell3m: 0 }, sz = {};
       let first = '', last = '';
@@ -3753,7 +3783,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${box('Sell Qty', t.sellQty.toLocaleString())}${box('Current Stock', t.stockQty.toLocaleString())}${box('Receive Qty', t.rcvQty.toLocaleString())}${box('Sell Through', through)}${box('Daily Avg Sell', avg.toFixed(2))}
         ${box('Last 7 Days', t.sell7d.toLocaleString())}${box('Last 1 Month', t.sell1m.toLocaleString())}${box('Last 3 Months', t.sell3m.toLocaleString())}${box('First Sell Date', formatDisplayDate(first || null))}${box('Last Sell Date', formatDisplayDate(last || null))}</div>
         ${showRatio ? ratioTiles(sz) : ''}
-      </article>`;
+      </article>`.replace('</div>\n        <div class="grid', '</div>' + scopeChips() + '\n        <div class="grid');
     }
 
     function renderAnalyzer() {
@@ -3817,7 +3847,8 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       // Render Compact Medium-Sized High-Visibility Outlet Cards
       const showRatio = !!appState.showSizeRatio;
       ratioToggle();
-      grid.innerHTML = allOutletCard(allData, showRatio, catTagLabel + (appState.outletFilterActive ? " · OUTLET FILTER NOT APPLIED" : "")) + cardsData.map(item => {
+      const isFiltered = !!(appState.mainCatFilterActive || appState.midSubCatFilterActive || appState.subCatFilterActive || appState.itemFilterActive || appState.outletFilterActive || (appState.searchKeyword || '').trim() || isCustomDateRange());
+      grid.innerHTML = (isFiltered ? allOutletCard(allData, showRatio, catTagLabel + (appState.outletFilterActive ? " · OUTLET FILTER NOT APPLIED" : "")) : "") + cardsData.map(item => {
         const safeOutlet = item.outlet.replace(/'/g, "\\'");
         const hasActivity = item.sellQty > 0 || item.stockQty > 0 || item.rcvQty > 0;
         const borderAccent = item.sellQty > 0
@@ -9074,6 +9105,19 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
 </style>
 <style>html,body{min-height:0!important;height:auto!important}.min-h-screen{min-height:0!important}#tblScroll{max-height:var(--pvh,600px)!important}</style>
 <script>(function(){var f=function(){document.documentElement.style.setProperty('--pvh',Math.round(parent.innerHeight*0.75)+'px')};f();try{parent.addEventListener('resize',f)}catch(e){}})();<\/script>
+<style>
+.sm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.sm-f{display:block;font-size:10px;font-weight:800;text-transform:uppercase;color:#6366f1}
+.sm-f select,.sm-f input{display:block;width:100%;margin-top:3px;padding:7px 9px;border:1px solid #c7d2fe;border-radius:10px;font-size:12px;font-weight:600;color:#1e293b;background:#fff;text-transform:none}
+.sm-reset{padding:5px 14px;border-radius:99px;font-size:12px;font-weight:700;background:#eef2ff;color:#4338ca}
+.sm-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.sm-sum>div{padding:10px 12px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0}.sm-sum>div:first-child{border-left:4px solid #6366f1}.sm-sum>div:last-child{border-left:4px solid #10b981}
+.sm-sum small{display:block;font-size:10px;font-weight:800;text-transform:uppercase;color:#94a3b8}.sm-sum b{display:block;font-family:monospace;font-size:13px;margin:2px 0;overflow-wrap:anywhere}.sm-sum em{font-style:normal;font-size:11px;color:#64748b}
+.sm-t2{width:100%;font-size:12px;border-collapse:collapse}.sm-t2 th{padding:8px;text-align:right;font-size:10px;text-transform:uppercase;color:#64748b;background:#f8fafc;position:sticky;top:0}.sm-t2 th:first-child{text-align:left}
+.sm-t2 td{padding:7px 8px;border-top:1px solid #f1f5f9}.sm-t2 td:first-child{text-align:left}
+.sm-bars{min-width:150px}.sm-bars div{height:7px;border-radius:4px;background:#f1f5f9;margin:2px 0}.sm-bars span{display:block;height:100%;border-radius:4px}
+.sm-t{font-style:normal;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}.sm-t.s{background:#fee2e2;color:#b91c1c}.sm-t.o{background:#fef3c7;color:#b45309}.sm-t.b{background:#dcfce7;color:#15803d}
+</style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-800">
 
@@ -10355,7 +10399,63 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       state.stockRows = arr.map(r => ({ store: v(r.outlet, ''), category: v(r.category, 'Uncategorized'), subcategory: v(r.midSubCat, 'Uncategorized'), subsubcategory: v(r.subCat, 'Uncategorized'),
         styleCode: v(r.styleCode, ''), item: v(r.item, 'Unnamed Item'), colour: v(r.color, 'NA'), size: v(r.size, 'STD'), mrp: +r.mrp || 0, cpu: +r.cpu || 0, qty: +r.qty || 0 }));
       if (state.rawData.length) rebuildTable();
+      SM.opt = null; if (document.getElementById('sizeMix')) sizeMix();
     };
+
+    // ---- Size mix: sold vs stock ratio with its own filters ----
+    const SM = { f: {}, from: '', to: '', opt: null };
+    const SM_DIMS = [['store', 'Outlet', 's'], ['category', 'Category', 's'], ['subcategory', 'Sub category', 's'], ['subsubcategory', 'Sub sub category', 's'], ['item', 'Item', 'd'], ['styleCode', 'Style code', 'd'], ['colour', 'Colour', 's']];
+    const smOk = (r, k, f, t) => !f || (t === 'd' ? String(r[k] || '').toLowerCase().includes(f.toLowerCase()) : r[k] === f);
+    function smOptions() {
+      const sets = SM_DIMS.map(() => new Set());
+      const scan = rows => { for (const r of rows) { for (let i = 0; i < SM_DIMS.length; i++) { const [k, , t] = SM_DIMS[i]; sets[i].add(r[k]); if (!smOk(r, k, SM.f[k], t)) break; } } };
+      scan(state.rawData); scan(state.stockRows || []);
+      SM.opt = sets.map(x => [...x].filter(Boolean).sort((a, b) => String(a).localeCompare(String(b))));
+    }
+    function sizeMix() {
+      let el = document.getElementById('sizeMix');
+      if (!el) {
+        el = document.createElement('section'); el.id = 'sizeMix'; el.dataset.view = 'over'; el.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3';
+        document.querySelector('main').appendChild(el);
+        el.onchange = e => {
+          const k = e.target.dataset.sm; if (!k) return;
+          if (k === 'from' || k === 'to') SM[k] = e.target.value;
+          else { SM.f[k] = e.target.value; let hit = false; SM_DIMS.forEach(d => { if (hit) delete SM.f[d[0]]; if (d[0] === k) hit = true; }); SM.opt = null; }
+          sizeMix();
+        };
+        el.onclick = e => { if (e.target.dataset.smReset) { SM.f = {}; SM.from = SM.to = ''; SM.opt = null; sizeMix(); } };
+      }
+      if (!SM.opt) smOptions();
+      const gated = !SM.f.subcategory;
+      const up = z => String(z || 'STD').trim().toUpperCase(), sold = {}, stock = {};
+      for (const r of (gated ? [] : state.rawData)) {
+        if ((SM.from && r.date < SM.from) || (SM.to && r.date > SM.to)) continue;
+        if (!SM_DIMS.every(([k, , t]) => smOk(r, k, SM.f[k], t))) continue;
+        const z = up(r.size); sold[z] = (sold[z] || 0) + r.qty;
+      }
+      for (const r of (gated ? [] : state.stockRows || [])) { if (!SM_DIMS.every(([k, , t]) => smOk(r, k, SM.f[k], t))) continue; const z = up(r.size); stock[z] = (stock[z] || 0) + r.qty; }
+      const order = z => { const i = SZO.indexOf(z); return i >= 0 ? i : 100 + (parseFloat(z) || 900); };
+      const sizes = [...new Set([...Object.keys(sold), ...Object.keys(stock)])].sort((a, b) => order(a) - order(b)).filter(z => (sold[z] || 0) || (stock[z] || 0) > 0);
+      const sT = sizes.reduce((a, z) => a + (sold[z] || 0), 0), kT = sizes.reduce((a, z) => a + Math.max(0, stock[z] || 0), 0);
+      const mn = o => Math.min(...sizes.map(z => Math.max(0, o[z] || 0)).filter(v => v > 0));
+      const sMin = mn(sold), kMin = mn(stock), rat = (o, z, m) => (o[z] > 0 && isFinite(m) ? Math.round(o[z] / m) : 0);
+      const sel = (i) => { const [k, l, t] = SM_DIMS[i]; const o = SM.opt[i] || [], cur = SM.f[k] || '';
+        return t === 'd' ? `<label class="sm-f">${l}<input list="sml-${k}" data-sm="${k}" value="${String(cur).replace(/"/g, '&quot;')}" placeholder="All"><datalist id="sml-${k}">${o.slice(0, 1500).map(v => `<option value="${String(v).replace(/"/g, '&quot;')}">`).join('')}</datalist></label>`
+          : `<label class="sm-f">${l}<select data-sm="${k}"><option value="">All</option>${o.map(v => `<option ${v === cur ? 'selected' : ''}>${String(v).replace(/</g, '&lt;')}</option>`).join('')}</select></label>`; };
+      const head = `<div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold text-slate-800">📏 Size mix: sold vs stock</h2><button type="button" data-sm-reset="1" class="sm-reset">Reset</button></div>
+        <div class="sm-grid">${SM_DIMS.map((_, i) => sel(i)).join('')}<label class="sm-f">Sold from<input type="date" data-sm="from" value="${SM.from}"></label><label class="sm-f">Sold to<input type="date" data-sm="to" value="${SM.to}"></label></div>`;
+      if (gated) { el.innerHTML = head + '<p class="text-sm text-slate-500">Choose a <b>Sub category</b> above to see the sold vs stock size mix.</p>'; return; }
+      if (!sizes.length) { el.innerHTML = head + '<p class="text-sm text-slate-500">No sales or stock for this selection.</p>'; return; }
+      const line = (o, m, T) => sizes.filter(z => o[z] > 0).map(z => z).join(':') + ' = ' + sizes.filter(z => o[z] > 0).map(z => rat(o, z, m)).join(':');
+      const rows = sizes.map(z => {
+        const a = sold[z] || 0, b = Math.max(0, stock[z] || 0), sp = sT ? a / sT * 100 : 0, kp = kT ? b / kT * 100 : 0, gap = sp - kp, st = a + b ? a / (a + b) * 100 : 0;
+        const tag = gap > 3 ? '<i class="sm-t s">Short in stock</i>' : gap < -3 ? '<i class="sm-t o">Over stocked</i>' : '<i class="sm-t b">Balanced</i>';
+        return `<tr><td class="font-bold">${z}</td><td class="text-right">${a.toLocaleString()}</td><td class="text-right">${sp.toFixed(1)}%</td><td class="text-right font-bold text-indigo-700">${rat(sold, z, sMin) || '–'}</td>
+          <td class="sm-bars"><div><span style="width:${sp}%;background:#6366f1"></span></div><div><span style="width:${kp}%;background:#10b981"></span></div></td>
+          <td class="text-right font-bold text-emerald-700">${rat(stock, z, kMin) || '–'}</td><td class="text-right">${kp.toFixed(1)}%</td><td class="text-right">${b.toLocaleString()}</td><td class="text-right">${st.toFixed(0)}%</td><td>${tag}</td></tr>`; }).join('');
+      el.innerHTML = head + `<div class="sm-sum"><div><small>Sold ratio</small><b>${line(sold, sMin)}</b><em>${sT.toLocaleString()} pcs sold</em></div><div><small>Stock ratio</small><b>${line(stock, kMin)}</b><em>${kT.toLocaleString()} pcs in stock</em></div></div>
+        <div class="overflow-auto"><table class="sm-t2"><thead><tr><th>Size</th><th>Sold</th><th>Sold %</th><th>Sold ratio</th><th>Sold <span style="color:#6366f1">■</span> vs Stock <span style="color:#10b981">■</span></th><th>Stock ratio</th><th>Stock %</th><th>Stock</th><th>Sell-through</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
     // ---- Pick Hour analysis (own date range) ----
     const PH = { from: '', to: '', hour: null };
     const escapeHtml = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -10398,7 +10498,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
     }
     function colBar() {
       fSummary();
-      if (state.phData !== state.rawData) { state.phData = state.rawData; PH.to = ''; pickHour(); }
+      if (state.phData !== state.rawData) { state.phData = state.rawData; PH.to = ''; SM.opt = null; pickHour(); sizeMix(); }
       let el = document.getElementById('colPick');
       if (!el) {
         el = document.createElement('div'); el.id = 'colPick'; el.className = 'px-4 sm:px-5 py-3 space-y-2';
@@ -11003,6 +11103,23 @@ html{font-size:14px}
 <script>(function(){var t=0;document.addEventListener('scroll',function(e){if(t)return;var x=e.target;t=requestAnimationFrame(function(){t=0;
 if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=getComputedStyle(n),z=parseInt(c.zIndex)||0;if(((c.position==='fixed'||c.position==='absolute')&&z>=1)||n.getAttribute('role')==='listbox')return;}}
 ['mousedown','click'].forEach(function(k){document.body.dispatchEvent(new MouseEvent(k,{bubbles:true}));});});},true);})();<\/script>
+<style>
+.fcol-7{position:sticky;left:744px;width:125px;min-width:125px;max-width:125px;z-index:15;background-color:#fff;box-shadow:3px 0 6px -2px rgba(15,23,42,.16)}
+.fcol-6,thead .fcol-6,thead tr.filter-row .fcol-6{box-shadow:none!important}
+thead .fcol-7{z-index:30;background-color:#0f172a;box-shadow:3px 0 6px -2px rgba(0,0,0,.4)}
+thead tr.filter-row .fcol-7{z-index:29;background-color:#1e293b}
+.mx-table thead th.fcol-7{background-color:#0f172a;color:#f8fafc;z-index:30}
+.mx-table thead tr.filter-row th.fcol-7{background-color:#1e293b;z-index:29}
+.mx-table tbody td.fcol-7,.bsa-table2 .fcol-7{background-color:#fff}
+.mx-table tr.subtotal-row td.fcol-7,tr.subtotal-row .fcol-7{background-color:#e0e7ff;z-index:18}
+tbody tr:not(.subtotal-row):hover .fcol-7{background-color:#f8fafc}
+.cv-bar{display:flex;justify-content:flex-end;padding:6px 10px;position:relative}
+.cv-btn{padding:6px 14px;border-radius:10px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:700}
+.cv-pop{position:absolute;right:10px;top:calc(100% - 2px);z-index:60;width:300px;max-width:90vw;max-height:60vh;overflow:auto;padding:12px;border-radius:14px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 14px 34px rgba(15,23,42,.2)}
+.cv-pop h4{font-size:10px;font-weight:800;text-transform:uppercase;color:#94a3b8;margin:8px 0 4px}
+.cv-pop label{display:inline-flex;align-items:center;gap:6px;margin:2px 10px 2px 0;font-size:12px;font-weight:600;color:#334155}
+.cv-pop button.lnk{font-size:11px;font-weight:700;color:#4f46e5;margin-right:10px}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -11463,6 +11580,8 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
         const root = this.container.querySelector('.pms-root');
         const menu = root.querySelector('.pms-menu');
         const searchInp = root.querySelector('.pms-search');
+        const align = () => { menu.style.left = '0'; menu.style.right = 'auto'; const r = menu.getBoundingClientRect(); if (r.right > document.documentElement.clientWidth - 8) { menu.style.left = 'auto'; menu.style.right = '0'; } };
+        if (this.isOpen) align();
 
         root.querySelector('button').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -11471,7 +11590,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
           closeAllPanelDropdowns();
           this.isOpen = nextOpen;
           menu.classList.toggle('hidden', !this.isOpen);
-          if (this.isOpen) searchInp.focus();
+          if (this.isOpen) { align(); searchInp.focus({ preventScroll: true }); }
         });
         menu.addEventListener('click', e => e.stopPropagation());
         searchInp.addEventListener('input', (e) => {
@@ -11479,7 +11598,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
           const pos = e.target.selectionStart;
           this.render();
           const inp = this.container.querySelector('.pms-search');
-          inp.focus();
+          inp.focus({ preventScroll: true });
           inp.setSelectionRange(pos, pos);
         });
         root.querySelector('.pms-all').addEventListener('click', () => {
@@ -12012,7 +12131,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
       { key: 'totalSale', label: 'Sale Qty', numeric: true, stickyClass: 'fcol-4 text-right' },
       { key: 'totalBal', label: 'Bal Qty', numeric: true, stickyClass: 'fcol-5 text-right' },
       { key: 'brokenPct', label: 'Broken %', numeric: true, stickyClass: 'fcol-6 text-center' },
-      { key: 'color', label: 'Color', multi: true, stickyClass: 'min-w-[115px]' },
+      { key: 'color', label: 'Color', multi: true, stickyClass: 'fcol-7' },
       { key: 'cat', label: 'Category', multi: true, stickyClass: 'min-w-[115px]' },
       { key: 'subcat', label: 'Sub-Cat', multi: true, stickyClass: 'min-w-[125px]' },
       { key: 'subsubcat', label: 'Sub-Sub-Cat', multi: true, stickyClass: 'min-w-[130px]' },
@@ -12109,7 +12228,40 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
     }
 
     // Measures the real header heights so the filter row and the pinned SUBTOTAL row sit exactly under the title row.
+    // ---- dynamic column selection for Table A and Table B ----
+    const colVis = { A: { cols: new Set(), sizes: new Set() }, B: { cols: new Set(), sizes: new Set() } };
+    function cvBar(id, cid) {
+      let bar = document.getElementById('cvBar' + id); if (bar) return bar;
+      const box = document.getElementById(cid); if (!box) return null;
+      bar = document.createElement('div'); bar.id = 'cvBar' + id; bar.className = 'cv-bar';
+      bar.innerHTML = '<button type="button" class="cv-btn"></button><div class="cv-pop" hidden></div>';
+      box.parentNode.insertBefore(bar, box);
+      const pop = bar.querySelector('.cv-pop');
+      const draw = () => {
+        const v = colVis[id], cb = (kind, k, label, on) => `<label><input type="checkbox" data-k="${kind}:${k}" ${on ? 'checked' : ''}> ${label}</label>`;
+        pop.innerHTML = '<h4>Columns</h4>' + BASE_COLUMNS.filter((c, i) => i >= 7).map(c => cb('c', c.key, c.label, !v.cols.has(c.key))).join('') +
+          '<h4>Sizes</h4>' + (activeSizes.length ? activeSizes.map(z => cb('s', z, z, !v.sizes.has(z))).join('') : '<span style="font-size:11px;color:#94a3b8">No sizes yet</span>') +
+          '<div style="margin-top:10px"><button type="button" class="lnk" data-a="all">Show all</button><button type="button" class="lnk" data-a="sizes">Hide all sizes</button></div>';
+      };
+      bar.querySelector('.cv-btn').onclick = (e) => { e.stopPropagation(); if (pop.hidden) draw(); pop.hidden = !pop.hidden; };
+      pop.onclick = (e) => { e.stopPropagation(); const a = e.target.dataset.a; if (!a) return; if (a === 'all') { colVis[id].cols.clear(); colVis[id].sizes.clear(); } else activeSizes.forEach(z => colVis[id].sizes.add(z)); draw(); applyColVis(); };
+      pop.onchange = (e) => { const [kind, k] = e.target.dataset.k.split(/:(.*)/s), set = kind === 'c' ? colVis[id].cols : colVis[id].sizes; e.target.checked ? set.delete(k) : set.add(k); applyColVis(); };
+      document.addEventListener('click', () => { pop.hidden = true; });
+      return bar;
+    }
+    function applyColVis() {
+      let st = document.getElementById('cvStyle'); if (!st) { st = document.createElement('style'); st.id = 'cvStyle'; document.head.appendChild(st); }
+      let css = '';
+      [['A', 'analyzerTable', 'matrixTableContainer'], ['B', 'analyzerTable2', 'matrixTableContainer2']].forEach(([id, tid, cid]) => {
+        const v = colVis[id], hide = i => { css += `#${tid} th:nth-child(${i}),#${tid} td:nth-child(${i}){display:none}`; }, bar = cvBar(id, cid);
+        BASE_COLUMNS.forEach((c, i) => { if (i >= 7 && v.cols.has(c.key)) hide(i + 1); });
+        activeSizes.forEach((z, k) => { if (v.sizes.has(z)) hide(BASE_COLUMNS.length + k + 1); });
+        if (bar) { const n = v.cols.size + v.sizes.size; bar.querySelector('.cv-btn').textContent = '▦ Columns' + (n ? ` (${n} hidden)` : ''); }
+      });
+      st.textContent = css;
+    }
     function syncStickyOffsets() {
+      applyColVis();
       document.querySelectorAll('table.mx-table').forEach(t => {
         const rows = t.tHead && t.tHead.rows;
         if (!rows || rows.length < 2) return;
@@ -12362,7 +12514,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
         <td class="py-2 px-2.5 text-right border-r border-indigo-200 fcol-4 text-sky-900">${sumSale.toLocaleString()}</td>
         <td class="py-2 px-2.5 text-right border-r border-indigo-200 fcol-5 text-indigo-950">${sumBal.toLocaleString()}</td>
         <td class="py-2 px-2.5 text-center border-r border-indigo-200 fcol-6">avg ${avgPct}%</td>`;
-      for (let k = 0; k < BASE_COLUMNS.length - 6; k++) h += `<td class="py-2 px-2.5 border-r border-indigo-200"></td>`;
+      for (let k = 0; k < BASE_COLUMNS.length - 6; k++) h += `<td class="py-2 px-2.5 border-r border-indigo-200 ${k === 0 ? 'fcol-7' : ''}"></td>`;
       activeSizes.forEach(sz => {
         h += `<td class="py-2 px-1.5 text-center border-r border-indigo-200 font-mono text-indigo-950">${(sizeSums[sz] || 0).toLocaleString()}</td>`;
       });
@@ -12401,7 +12553,7 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
           <td class="py-1.5 px-2.5 text-right font-semibold text-sky-700 border-r border-slate-200 fcol-4">${row.totalSale.toLocaleString()}</td>
           <td class="py-1.5 px-2.5 text-right font-bold text-slate-900 border-r border-slate-200 fcol-5">${row.totalBal.toLocaleString()}</td>
           <td class="py-1.5 px-2.5 text-center border-r border-slate-200 fcol-6">${brokenBadge}</td>
-          <td class="py-1.5 px-2.5 border-r border-slate-200"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">${escapeHtml(row.color)}</span></td>
+          <td class="py-1.5 px-2.5 border-r border-slate-200 fcol-7"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">${escapeHtml(row.color)}</span></td>
           <td class="py-1.5 px-2.5 text-slate-600 border-r border-slate-200">${escapeHtml(row.cat)}</td>
           <td class="py-1.5 px-2.5 text-slate-600 border-r border-slate-200">${escapeHtml(row.subcat)}</td>
           <td class="py-1.5 px-2.5 text-slate-600 border-r border-slate-200">${escapeHtml(row.subsubcat)}</td>
