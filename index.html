@@ -9304,8 +9304,25 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
       </div>
     </section>
 
+    <style id="sb-full-css">
+.sb-fs-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:12px;border:1px solid #c7d2fe;background:linear-gradient(180deg,#f5f7ff,#e0e7ff);color:#3730a3;font:700 12px Inter,sans-serif;cursor:pointer;transition:.15s;white-space:nowrap}
+.sb-fs-btn:hover{box-shadow:0 6px 16px rgba(79,70,229,.22);transform:translateY(-1px)}
+.sb-fs-btn.on{background:linear-gradient(180deg,#4f46e5,#4338ca);border-color:#4338ca;color:#fff}
+.sb-fs-btn svg{width:15px;height:15px;flex:none}
+#sbPanelsBtn{display:none}
+body.sb-full #sbPanelsBtn{display:inline-flex}
+html:has(body.sb-full),body.sb-full{overflow:hidden!important}
+body.sb-full #sbSection{position:fixed;inset:0;z-index:1000;margin:0!important;border-radius:0;border:0;display:flex;flex-direction:column;background:#f8fafc;animation:sbIn .18s ease-out}
+@keyframes sbIn{from{opacity:.4;transform:scale(.985)}to{opacity:1;transform:none}}
+body.sb-full #sbSection>*{flex:none}
+body.sb-full #sbSection>div:first-child{background:#fff;box-shadow:0 1px 0 #e2e8f0,0 8px 24px -16px rgba(15,23,42,.25)}
+body.sb-full #sbSection #tblScroll{flex:1 1 auto;min-height:0;max-height:none!important;background:#fff}
+body.sb-full #sbSection>div:last-child{background:#fff}
+body.sb-full.sb-compact #tblKpis,body.sb-full.sb-compact #colPick,body.sb-full.sb-compact #colFilterBar{display:none!important}
+body.sb-full #sbSection #tblKpis{padding-bottom:6px}
+</style>
     <!-- Detailed Filtered Summary & Raw Data Table -->
-    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <section id="sbSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
       <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Filtered Sales Breakdown</h3>
@@ -9330,6 +9347,8 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
             </svg>
           </div>
+          <button type="button" id="sbPanelsBtn" class="sb-fs-btn" title="Hide / show the filter panels to give the table the whole screen"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M6 12h12M10 20h4"/></svg><span>Hide filters</span></button>
+          <button type="button" id="sbFullBtn" class="sb-fs-btn" title="Full screen (Esc to exit)"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
         </div>
       </div>
 
@@ -10339,18 +10358,32 @@ By Sold Qty
         for (const r of rows) {
           const key = pick.dims.map(k => r[k]).join('||');
           let e = map.get(key);
-          if (!e) { e = { qty: 0, subTotal: 0, disc: 0, rtn: 0, netAmt: 0, _m: new Set(), _z: {} }; pick.dims.forEach(k => e[k] = r[k]); map.set(key, e); }
+          if (!e) { e = { qty: 0, subTotal: 0, disc: 0, rtn: 0, netAmt: 0, _m: new Set(), _z: {}, _sc: new Set() }; pick.dims.forEach(k => e[k] = r[k]); map.set(key, e); }
+          if (r.styleCode) e._sc.add(r.styleCode);
           e.qty += r.qty; e.subTotal += r.subTotal; e.disc += r.disc; e.rtn += r.rtn; e.netAmt += r.netAmt; total += r.netAmt;
           e._m.add(r.mrp); e._z[r.size] = (e._z[r.size] || 0) + r.qty;
         }
         data = Array.from(map.values());
-        const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), sm = new Map();
-        const fl = Object.entries(state.colFilters).filter(([k, v]) => v.size && !['date', 'month', 'year', 'code'].includes(k));
+        // Current stock is joined to the sales groups by NORMALISED text (trim, collapse spaces, ignore case) - sales and stock
+        // reports often spell the same item / colour slightly differently. If the names still do not meet, the style code is used.
+        const NORM = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+        const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), fd = pick.dims.filter(k => ['store', 'colour', 'size'].includes(k)), sm = new Map(), sm2 = new Map();
+        const fl = Object.entries(state.colFilters).filter(([k, v]) => v.size && !['date', 'month', 'year', 'code'].includes(k)).map(([k, v]) => [k, new Set([...v].map(NORM))]);
+        const add = (m, key, r) => { const x = m.get(key) || [0, 0, 0]; x[0] += r.qty; x[1] += r.qty * r.mrp; x[2] += r.qty * r.cpu; m.set(key, x); };
         for (const r of state.stockRows || []) {
-          if (!fl.every(([k, v]) => v.has(r[k]) || v.has(String(r[k])))) continue;
-          const key = sd.map(k => r[k]).join('||'), x = sm.get(key) || [0, 0, 0]; x[0] += r.qty; x[1] += r.qty * r.mrp; x[2] += r.qty * r.cpu; sm.set(key, x);
+          if (!fl.every(([k, v]) => v.has(NORM(r[k])))) continue;
+          add(sm, sd.map(k => NORM(r[k])).join('||'), r);
+          if (r.styleCode) add(sm2, NORM(r.styleCode) + '||' + fd.map(k => NORM(r[k])).join('||'), r);
         }
-        data.forEach(e => [e.stock, e.stockVal, e.stockCost] = sm.get(sd.map(k => e[k]).join('||')) || [0, 0, 0]);
+        data.forEach(e => {
+          let v = sm.get(sd.map(k => NORM(e[k])).join('||'));
+          if (!v && e._sc && e._sc.size) {
+            const t = [0, 0, 0]; let hit = false;
+            e._sc.forEach(sc => { const y = sm2.get(NORM(sc) + '||' + fd.map(k => NORM(e[k])).join('||')); if (y) { hit = true; t[0] += y[0]; t[1] += y[1]; t[2] += y[2]; } });
+            if (hit) v = t;
+          }
+          [e.stock, e.stockVal, e.stockCost] = v || [0, 0, 0];
+        });
         data.forEach(e => {
           e.mrp = e._m.size === 1 ? [...e._m][0] : Math.round([...e._m].reduce((x, y) => x + y, 0) / e._m.size);
           e.asp = e.qty ? Math.round(e.netAmt / e.qty) : 0; e.discPct = e.subTotal ? +(e.disc / e.subTotal * 100).toFixed(1) : 0;
@@ -10401,6 +10434,24 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       if (state.rawData.length) rebuildTable();
       SM.opt = null; if (document.getElementById('sizeMix')) sizeMix();
     };
+
+    // ---- Full screen mode for the Filtered Sales Breakdown ----
+    (function () {
+      const body = document.body, EXP = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', CMP = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
+      const label = () => {
+        const on = body.classList.contains('sb-full'), b = document.getElementById('sbFullBtn'), p = document.getElementById('sbPanelsBtn');
+        if (b) { b.classList.toggle('on', on); b.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen'; b.querySelector('path').setAttribute('d', on ? CMP : EXP); }
+        if (p) p.querySelector('span').textContent = body.classList.contains('sb-compact') ? 'Show filters' : 'Hide filters';
+      };
+      const set = (on) => { body.classList.toggle('sb-full', on); if (!on) body.classList.remove('sb-compact'); label(); setTimeout(() => window.dispatchEvent(new Event('resize')), 60); };
+      window.__sbFull = set;
+      const tell = (on) => { try { if (window.parent && window.parent.__intelFull) window.parent.__intelFull(on); } catch (e) {} };
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('#sbFullBtn')) { const on = !body.classList.contains('sb-full'); set(on); tell(on); }
+        else if (e.target.closest('#sbPanelsBtn')) { body.classList.toggle('sb-compact'); label(); }
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && body.classList.contains('sb-full')) { set(false); tell(false); } });
+    })();
 
     // ---- Size mix: sold vs stock ratio with its own filters ----
     const SM = { f: {}, from: '', to: '', opt: null };
@@ -10873,6 +10924,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       [['kpiNetSales', 'kpi-move'], ['highestSpotlightName', 'hl-move'], ['trendStart', 'ch-move']].forEach(([id, c]) => { const sec = document.getElementById(id).closest('section'); sec.classList.add(c); top.appendChild(sec); });
       [...document.querySelectorAll('main > section')].forEach((sec, i) => {
         sec.dataset.view = i === 0 ? 'over' : 'master';
+        if (i === 1) return;   // Filtered Sales Breakdown is always open (no collapse bar) - it has its own Full screen mode instead
         const b = document.createElement('button'); b.type = 'button'; b.className = 'sec-bar'; b.dataset.view = sec.dataset.view; b.innerHTML = `${names[i] || 'Section'}<span>▾ collapse</span>`;
         b.onclick = () => { const h = sec.classList.toggle('hidden'); b.lastChild.textContent = h ? '▸ expand' : '▾ collapse'; if (!h) window.dispatchEvent(new Event('resize')); };
         sec.parentNode.insertBefore(b, sec);
@@ -15534,10 +15586,35 @@ function finishFileLoaderModal(ok, html) {
   let intelKey = "";
   function fitFrame(fr) {
     try {
-      const d = fr.contentDocument, fit = () => { fr.style.height = Math.max(400, d.documentElement.scrollHeight) + "px"; };
+      const d = fr.contentDocument, fit = () => { if (!fr.classList.contains("intel-full")) fr.style.height = Math.max(400, d.documentElement.scrollHeight) + "px"; }; fr._fit = fit;
       fr.setAttribute("scrolling", "no"); new ResizeObserver(fit).observe(d.documentElement); new ResizeObserver(fit).observe(d.body); fit();
     } catch (e) {}
   }
+  // Filtered Sales Breakdown "Full screen": the embedded frame takes over the whole window (native fullscreen where allowed)
+  (function () {
+    let fixed = [];
+    window.__intelFull = function (on) {
+      const fr = $("intelFrame"); if (!fr) return;
+      fixed.forEach(n => n.classList.remove("intel-fs-fix")); fixed = [];
+      if (on) {
+        // an ancestor with transform / filter would trap a position:fixed frame - neutralise those while full screen
+        for (let n = fr.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+          const cs = getComputedStyle(n);
+          if (cs.transform !== "none" || cs.filter !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || /transform/.test(cs.willChange) || /paint|layout/.test(cs.contain)) { n.classList.add("intel-fs-fix"); fixed.push(n); }
+        }
+        fr.classList.add("intel-full"); document.body.classList.add("intel-full-open");
+        try { const p = fr.requestFullscreen && fr.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+      } else {
+        fr.classList.remove("intel-full"); document.body.classList.remove("intel-full-open");
+        if (document.fullscreenElement) { try { document.exitFullscreen().catch(() => {}); } catch (e) {} }
+        setTimeout(() => { if (fr._fit) fr._fit(); }, 80);
+      }
+    };
+    document.addEventListener("fullscreenchange", () => {
+      const fr = $("intelFrame");
+      if (fr && fr.classList.contains("intel-full") && !document.fullscreenElement) { try { fr.contentWindow.__sbFull(false); } catch (e) {} window.__intelFull(false); }
+    });
+  })();
   let intelStockKey = "";
   function intelPush() {
     const fr = $("intelFrame"), empty = $("intelEmpty"); if (!fr) return;
@@ -16160,5 +16237,10 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", wire); else wire();
 })();
 </script>
+<style id="v28-intel-full">
+iframe#intelFrame.intel-full{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483000!important;border:0!important;border-radius:0!important;margin:0!important;background:#f8fafc}
+body.intel-full-open{overflow:hidden!important}
+.intel-fs-fix{transform:none!important;animation:none!important;filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important}
+</style>
 </body>
 </html>
