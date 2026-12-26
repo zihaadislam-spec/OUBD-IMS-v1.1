@@ -16461,5 +16461,20 @@ b.onclick=function(){if(open)return close();var c=current();if(!c)return;var f=c
 paint();
 });
 </script>
+<script id="v32-colmenu">
+/* keep the Stock Search column popup inside the screen, whatever CSS applies */
+document.addEventListener('click',function(e){
+ if(!e.target.closest||!e.target.closest('#ssColsBtn'))return;
+ setTimeout(function(){
+  var m=document.getElementById('ssColsMenu'),b=document.getElementById('ssColsBtn');if(!m||m.hidden)return;
+  function set(k,v){m.style.setProperty(k,v,'important')}
+  var W=document.documentElement.clientWidth,H=innerHeight;
+  set('right','auto');set('left','0px');set('width',Math.min(460,W-24)+'px');set('transform','none');set('animation','none');
+  var r=m.getBoundingClientRect(),want=Math.max(12,Math.min(b.getBoundingClientRect().left,W-r.width-12));
+  set('left',(want-r.left)+'px');
+  set('max-height',Math.max(220,H-m.getBoundingClientRect().top-12)+'px');set('overflow','auto');
+ },0);
+},true);
+</script>
 </body>
 </html>
