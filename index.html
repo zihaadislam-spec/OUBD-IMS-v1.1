@@ -9957,6 +9957,9 @@ By Sold Qty
       }
       panel.style.left = Math.max(12, left) + 'px';
       panel.style.top = (rect.bottom + 6) + 'px';
+      const host = document.fullscreenElement; if (host && !host.contains(panel)) host.appendChild(panel);
+      panel.style.position = 'fixed'; panel.style.zIndex = '99999';
+      requestAnimationFrame(() => { const h = panel.offsetHeight; if (rect.bottom + 6 + h > innerHeight) panel.style.top = Math.max(8, innerHeight - h - 8) + 'px'; });
       panel.classList.remove('hidden');
       setTimeout(() => searchInput.focus(), 30);
     }
@@ -10380,10 +10383,13 @@ By Sold Qty
         // reports often spell the same item / colour slightly differently. If the names still do not meet, the style code is used.
         const NORM = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
         const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), fd = pick.dims.filter(k => ['store', 'colour', 'size'].includes(k)), sm = new Map(), sm2 = new Map();
-        const fl = Object.entries(state.colFilters).filter(([k, v]) => v.size && !['date', 'month', 'year', 'code'].includes(k)).map(([k, v]) => [k, new Set([...v].map(NORM))]);
+        const fl = Object.entries(state.colFilters).filter(([k, v]) => v.size && !['date', 'month', 'year', 'code', 'mrp'].includes(k)).map(([k, v]) => [k, new Set([...v].map(NORM))]);
+        const mf = state.colFilters.mrp && state.colFilters.mrp.size ? new Set([...state.colFilters.mrp].map(NORM)) : null;
+        const okSc = new Set(mf ? data.flatMap(e => [...(e._sc || [])].map(NORM)) : []);
         const add = (m, key, r) => { const x = m.get(key) || [0, 0, 0]; x[0] += r.qty; x[1] += r.qty * r.mrp; x[2] += r.qty * r.cpu; m.set(key, x); };
         for (const r of state.stockRows || []) {
           if (!fl.every(([k, v]) => v.has(NORM(r[k])))) continue;
+          if (mf && !mf.has(NORM(r.mrp)) && !okSc.has(NORM(r.styleCode))) continue;
           add(sm, sd.map(k => NORM(r[k])).join('||'), r);
           if (r.styleCode) add(sm2, NORM(r.styleCode) + '||' + fd.map(k => NORM(r[k])).join('||'), r);
         }
@@ -10423,7 +10429,18 @@ By Sold Qty
         card('Net Sales', formatCurrency(net), 'border-indigo-200 bg-indigo-50', formatNumber(rows.length) + ' invoice lines') +
         card('Qty Sold', formatNumber(qty)) + card('Sub Total', formatCurrency(sub)) +
         card('Discount', formatCurrency(disc)) + card('Return', formatCurrency(rtn)) +
-        card('Invoices', formatNumber(inv.size), '', formatNumber(outs.size) + ' outlets · ' + formatNumber(items.size) + ' items');
+        card('Invoices', formatNumber(inv.size), '', formatNumber(outs.size) + ' outlets · ' + formatNumber(items.size) + ' items') + stockCards();
+      function stockCards() {
+        const N = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(), F = state.colFilters;
+        const fl = ['store', 'category', 'subcategory', 'subsubcategory', 'styleCode', 'item', 'colour', 'size'].filter(k => F[k] && F[k].size).map(k => [k, new Set([...F[k]].map(N))]);
+        const mf = F.mrp && F.mrp.size ? new Set([...F.mrp].map(N)) : null, sc = new Set(mf ? rows.map(r => N(r.styleCode)).filter(Boolean) : []);
+        let q = 0, v = 0;
+        for (const r of state.stockRows || []) {
+          if (!fl.every(([k, set]) => set.has(N(r[k]))) || (mf && !mf.has(N(r.mrp)) && !sc.has(N(r.styleCode)))) continue;
+          q += r.qty; v += r.qty * r.mrp;
+        }
+        return card('Filtered Stock Qty', formatNumber(q), 'border-emerald-200 bg-emerald-50', 'current stock') + card('Filtered Stock Value', formatCurrency(v), 'border-amber-200 bg-amber-50', 'at MRP');
+      }
     }
 
     const SZO=['XXS','XS','S','M','L','XL','XXL','XXXL','3XL','4XL','5XL'];
