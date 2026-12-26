@@ -15660,7 +15660,18 @@ function finishFileLoaderModal(ok, html) {
   let intelKey = "";
   function fitFrame(fr) {
     try {
-      const d = fr.contentDocument, fit = () => { if (!fr.classList.contains("intel-full")) fr.style.height = Math.max(400, d.documentElement.scrollHeight) + "px"; }; fr._fit = fit;
+      const d = fr.contentDocument, st = d.createElement("style");
+      st.textContent = "html,body,body>*{min-height:0!important;height:auto!important}"; d.head.appendChild(st);
+      const fit = () => {
+        if (fr.classList.contains("intel-full") || fr.classList.contains("fs-frame")) return;
+        let h = 0;
+        for (const n of d.body.children) {
+          const p = d.defaultView.getComputedStyle(n).position;
+          if (p === "fixed" || p === "absolute" || !n.offsetHeight) continue;
+          h = Math.max(h, n.getBoundingClientRect().bottom + d.defaultView.scrollY);
+        }
+        fr.style.height = Math.max(400, Math.ceil(h) + 24) + "px";
+      }; fr._fit = fit;
       fr.setAttribute("scrolling", "no"); new ResizeObserver(fit).observe(d.documentElement); new ResizeObserver(fit).observe(d.body); fit();
     } catch (e) {}
   }
@@ -16427,9 +16438,9 @@ nav.querySelectorAll(':scope>.nav-tab').forEach(function(b){b.draggable=true;
 nav.addEventListener('dragover',function(e){if(!drag)return;e.preventDefault();var t=e.target.closest('.nav-tab');if(!t||t===drag||t.parentNode!==nav)return;var r=t.getBoundingClientRect();nav.insertBefore(drag,e.clientY>r.top+r.height/2?t.nextSibling:t)});
 /* sales comparison */
 var host=document.getElementById('intelFrame'),box=document.createElement('section');box.id='cmpBox';
-box.innerHTML='<h3>Sales comparison</h3><div class="cm-r"><button type="button" class="c" data-p="year">Year to date</button><button type="button" class="c" data-p="month">Month</button><button type="button" class="c" data-p="day">Day</button><button type="button" class="c" data-p="custom">Custom</button><input type="month" id="cmM" hidden aria-label="Month"><input type="date" id="cmD" hidden aria-label="Day"></div><div class="cm-r"><div class="cm-p">Current <input type="date" id="a1">to<input type="date" id="a2"></div><div class="cm-p b">Compared with <input type="date" id="b1">to<input type="date" id="b2"></div></div><div class="cm-r" id="cmF"><select id="cmG"><option value="0">By category</option><option value="1">By sub category</option><option value="2">By sub sub category</option><option value="3">By item</option><option value="4">By style</option><option value="5">By outlet</option></select><select id="cmV"><option value="q">Quantity</option><option value="v">Net amount (৳)</option></select><input type="search" id="cmS" placeholder="Search name"><button type="button" class="c" id="cmX">Export CSV</button></div><div class="cm-g" id="cmK"></div><div class="cm-g" id="cmI"></div><div id="cmT"></div>';
+box.innerHTML='<h3>Sales comparison</h3><div class="cm-r"><button type="button" class="c" data-p="year">Year to date</button><button type="button" class="c" data-p="month">Month</button><button type="button" class="c" data-p="day">Day</button><button type="button" class="c" data-p="custom">Custom</button><input type="month" id="cmM" hidden aria-label="Month"><input type="date" id="cmD" hidden aria-label="Day"></div><div class="cm-r"><div class="cm-p">Current <input type="date" id="a1">to<input type="date" id="a2"></div><div class="cm-p b">Compared with <input type="date" id="b1">to<input type="date" id="b2"></div></div><div class="cm-r" id="cmF"><select id="cmG"><option value="0">By category</option><option value="1">By sub category</option><option value="2">By sub sub category</option><option value="3">By item</option><option value="4">By style</option><option value="5">By outlet</option><option value="6">By MRP</option></select><select id="cmV"><option value="q">Quantity</option><option value="v">Net amount (৳)</option></select><input type="search" id="cmS" placeholder="Search name"><button type="button" class="c" id="cmX">Export CSV</button></div><div class="cm-g" id="cmK"></div><div class="cm-g" id="cmI"></div><div id="cmT"></div>';
 host.after(box);
-var $=function(i){return box.querySelector('#'+i)},get=['category','midSubCat','subCat','item','styleCode','outlet'].map(function(k){return function(r){return String(r[k]||'(blank)')}}),ms=[],n=0,rows=[],sort=1,dir=-1;
+var $=function(i){return box.querySelector('#'+i)},get=['category','midSubCat','subCat','item','styleCode','outlet','mrp'].map(function(k){return function(r){return String(r[k]||'(blank)')}}),ms=[],n=0,rows=[],sort=1,dir=-1;
 ['Category','Sub category','Sub sub category'].forEach(function(l){var d=document.createElement('div');$('cmF').appendChild(d);ms.push(MultiSelect(d,l,draw))});
 function esc(v){return String(v).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function back(d){var y=+d.slice(0,4)-1,m=d.slice(5,7),x=d.slice(8);if(m==='02'&&x==='29')x='28';return y+'-'+m+'-'+x}
