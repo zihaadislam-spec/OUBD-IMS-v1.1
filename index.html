@@ -363,6 +363,10 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
             <span>Data Sync &amp; Upload Hub</span>
             <span id="syncBadge" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-brand-100 text-brand-800 dark:bg-brand-900/70 dark:text-brand-200">0/3</span>
           </button>
+          <button title="Retail Sales &amp; Inventory Matrix" aria-label="Retail Sales &amp; Inventory Matrix" onclick="switchTab('ssm')" id="nav-ssm" class="nav-tab flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="table-properties" class="w-3.5 h-3.5"></i>
+            <span>Sales &amp; Inventory Matrix</span>
+          </button>
           <button title="Stock & Sale Analyzer" aria-label="Stock & Sale Analyzer" onclick="switchTab('analyzer')" id="nav-analyzer" class="nav-tab text-slate-600 dark:text-slate-300 flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all">
             <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
             <span>Stock &amp; Sale Analyzer</span>
@@ -388,10 +392,7 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
             <i data-lucide="puzzle" class="w-3.5 h-3.5"></i>
             <span>Broken Size Analyzer</span>
           </button>
-          <button title="Retail Sales &amp; Inventory Matrix" aria-label="Retail Sales &amp; Inventory Matrix" onclick="switchTab('ssm')" id="nav-ssm" class="nav-tab flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-            <i data-lucide="table-properties" class="w-3.5 h-3.5"></i>
-            <span>Sales &amp; Inventory Matrix</span>
-          </button>
+          
           <button title="Distribution Simulator" aria-label="Distribution Simulator" onclick="switchTab('dist')" id="nav-dist" class="nav-tab flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-left transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
             <i data-lucide="truck" class="w-3.5 h-3.5"></i>
             <span>Distribution Simulator</span>
@@ -5239,7 +5240,7 @@ function DataGrid(host, o) {
   host.innerHTML = `<div class="dg-bar"><span class="dg-count"></span><span class="dg-sp"></span><button class="dg-btn dg-clear">Clear filters</button><button class="dg-btn pri dg-csv">Export CSV</button></div>
     <div class="dg-wrap"><table class="dg-t" data-nofilter="1"><thead><tr class="dg-h"></tr><tr class="dg-f"></tr></thead><tbody></tbody></table></div>
     <div class="dg-pager"><span class="dg-range"></span><span><select class="dg-size"><option>50</option><option selected>100</option><option>250</option><option>500</option></select> rows per page &nbsp;<button class="dg-btn dg-prev">Prev</button> <button class="dg-btn dg-next">Next</button></span></div>`;
-  const $ = (s) => host.querySelector(s), hr = $(".dg-h"), fr = $(".dg-f"), tb = $("tbody");
+  const $ = (s) => host.querySelector(s), hr = $(".dg-h"), fr = $(".dg-f"), tb = $("tbody"), cnt = $(".dg-count");
   o.cols.forEach(c => {
     const th = document.createElement("th"); const cst = (c.w ? `width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px;` : "") + (c.left != null ? `left:${c.left}px;` : ""), ccl = (c.left != null ? " stk" + (c.last ? " stk-last" : "") : "") + (c.cls ? " " + c.cls : ""); if (cst) th.style.cssText = cst; th.className = (c.type === "num" ? "num" : "") + ccl; th.innerHTML = esc(c.label) + ' <span class="arr"></span>';
     th.onclick = () => { st.sort = st.sort && st.sort.k === c.k ? { k: c.k, d: -st.sort.d } : { k: c.k, d: 1 }; st.page = 0; update(); };
@@ -5285,7 +5286,7 @@ function DataGrid(host, o) {
     const cellAttr = o.cols.map(c => `class="${c.type === "num" ? "num" : ""}${c.left != null ? " stk" + (c.last ? " stk-last" : "") : ""}${c.cls ? " " + c.cls : ""}"` + ((c.w || c.left != null) ? ` style="${c.w ? `width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px;` : ""}${c.left != null ? `left:${c.left}px;` : ""}"` : ""));
     tb.innerHTML = slice.length ? slice.map(r => "<tr>" + o.cols.map((c, ci) => `<td ${cellAttr[ci]}>${c.fmt ? c.fmt(r[c.k], r) : esc(r[c.k])}</td>`).join("") + "</tr>").join("")
       : `<tr><td colspan="${o.cols.length}" class="dg-empty">${st.rows.length ? "No rows match the current filters." : esc(o.empty || "No data loaded.")}</td></tr>`;
-    $(".dg-count").innerHTML = `<b>${v.length.toLocaleString()}</b> of ${st.rows.length.toLocaleString()} rows`;
+    cnt.innerHTML = `<b>${v.length.toLocaleString()}</b> of ${st.rows.length.toLocaleString()} rows`;
     $(".dg-range").textContent = v.length ? `Showing ${(from + 1).toLocaleString()}–${(from + slice.length).toLocaleString()}` : "";
     $(".dg-prev").disabled = st.page === 0; $(".dg-next").disabled = st.page >= pages - 1;
     if (!keepPage) $(".dg-wrap").scrollTop = 0;
@@ -16242,5 +16243,49 @@ iframe#intelFrame.intel-full{position:fixed!important;inset:0!important;width:10
 body.intel-full-open{overflow:hidden!important}
 .intel-fs-fix{transform:none!important;animation:none!important;filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important}
 </style>
+
+<script id="v29-fullscreen">
+(function(){
+var F='#filterPanel,#topFilters,#filterSectionPanel,#bFilterPanel,#matrixFilterToggleWrap,section:has(>#filterBody),section:has(#filterGrid),.m1-filter-bar,.audit-filter-row,.rs-top,.rc-ms,.rc-filt,.ss-hero';
+var CSS='.fsb-row{display:none;justify-content:flex-end;gap:6px;margin:4px 0;flex-wrap:wrap}.fsb-row.on{display:flex}.fsb{font:600 12px system-ui;padding:5px 11px;border-radius:8px;border:1px solid #087f5b;background:#fff;color:#087f5b;cursor:pointer}.fsb-f{display:none}html.fsx-on .fsb-f{display:inline-block}html.fsx-nof :is('+F+'){display:none!important}html.fsx-on .fsb-wrap{max-height:calc(100vh - 110px)!important;overflow:auto!important}'
++'.fsx{position:fixed!important;inset:0!important;z-index:90!important;margin:0!important;padding:14px!important;overflow:auto!important;background:#f4f7f6;animation:none!important;transform:none!important}.dark .fsx{background:#0b1512}.fsx-frame{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:0!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;z-index:90!important}';
+var cur=null,docs=[];
+function sync(){docs.forEach(function(d){var on=!!cur&&cur.doc===d,h=d.documentElement;h.classList.toggle('fsx-on',on);if(!on)h.classList.remove('fsx-nof');
+d.querySelectorAll('.fsb-x').forEach(function(b){b.textContent=on?'✕ Exit full screen':'⛶ Full screen'});
+d.querySelectorAll('.fsb-f').forEach(function(b){b.textContent=h.classList.contains('fsx-nof')?'Show filters':'Hide filters'})})}
+function exit(){if(!cur)return;cur.el.classList.remove(cur.cls);cur=null;sync();dispatchEvent(new Event('resize'))}
+function enter(el,cls,doc){exit();cur={el:el,cls:cls,doc:doc};el.classList.add(cls);sync()}
+function attach(doc,el,cls){
+ if(docs.indexOf(doc)<0){docs.push(doc);var st=doc.createElement('style');st.textContent=CSS;doc.head.appendChild(st);
+  doc.addEventListener('keydown',function(e){if(e.key==='Escape')exit()})}
+ var root=el.tagName==='IFRAME'?doc.body:el,wait=0;
+ function mk(c,fn){var b=doc.createElement('button');b.type='button';b.className='fsb '+c;b.onclick=fn;return b}
+ function scan(){wait=0;var added=0;
+  root.querySelectorAll('table').forEach(function(t){
+   if(t.closest('[id*="Modal"],[id*="modal"],[class*="modal"],[class*="menu"],[class*="dropdown"],.fixed'))return;
+   var w=t.closest('.dg-wrap')||t.parentElement;if(w===root)w=t;
+   if(!w.fsRow){var r=doc.createElement('div');r.className='fsb-row';
+    r.appendChild(mk('fsb-f',function(){doc.documentElement.classList.toggle('fsx-nof');sync()}));
+    r.appendChild(mk('fsb-x',function(){cur?exit():enter(el,cls,doc)}));
+    w.classList.add('fsb-wrap');w.fsRow=r;added=1}
+   if(w.fsRow.nextSibling!==w)w.before(w.fsRow);
+   var has=t.rows.length>0;if(w.fsRow.classList.contains('on')!==has)w.fsRow.classList.toggle('on',has)});
+  if(added)sync()}
+ new MutationObserver(function(){if(!wait)wait=setTimeout(scan,150)}).observe(root,{childList:true,subtree:true});scan()}
+function frame(f){function go(){try{var d=f.contentDocument;if(d&&d.body&&d.body.children.length&&!d.fsDone){d.fsDone=1;attach(d,f,'fsx-frame')}}catch(e){}}f.addEventListener('load',go);go()}
+function start(){
+ document.querySelectorAll('.tab-section').forEach(function(x){var f=x.querySelector('iframe');if(f)frame(f);else if(x.id!=='tab-sync')attach(document,x,'fsx')});
+ document.querySelectorAll('[id^="nav-"]').forEach(function(n){n.addEventListener('click',exit)});
+ /* Stock Search: result tools sit beside the search box */
+ var body=document.getElementById('ssBody'),row=document.querySelector('#tab-barcode .ss-row');
+ if(body&&row){var move=function(){var bar=body.querySelector('#bsGrid .dg-bar');
+   if(bar){row.querySelectorAll(':scope>.dg-bar').forEach(function(o){o.remove()});row.appendChild(bar)}
+   var old=row.querySelector(':scope>.dg-bar'),res=document.getElementById('ssResults');if(old)old.style.display=res&&!res.hidden?'':'none'};
+  new MutationObserver(move).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});move()}
+}
+document.readyState==='loading'?addEventListener('DOMContentLoaded',start):start();
+})();
+</script>
+<style>.ss-row>.dg-bar{display:flex;align-items:center;gap:8px;margin:0;padding:0;flex:none}.ss-row>.dg-bar .dg-sp{display:none}</style>
 </body>
 </html>
