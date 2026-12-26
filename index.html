@@ -16243,6 +16243,9 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
     const row = document.querySelector("#tab-barcode .ss-row"), stock = appState.stock || [];
     if (!SSF.length) {
       const wrap = document.createElement("div"); wrap.className = "ss-f"; row.querySelector(".ss-search").after(wrap);
+      wrap.addEventListener("click", e => e.stopPropagation());
+      document.addEventListener("click", e => { if (!wrap.contains(e.target)) wrap.querySelectorAll(".ms-menu").forEach(m => m.classList.add("hidden")); });
+      wrap.addEventListener("click", e => { const own = e.target.closest(".ss-f>div"); wrap.querySelectorAll(":scope>div").forEach(d => { if (d !== own) d.querySelectorAll(".ms-menu").forEach(m => m.classList.add("hidden")); }); });
       const B = (v) => String(v || "(blank)");
       SSF = [["Category", r => B(r.category)], ["Sub category", r => B(r.midSubCat || r.matrixSubCat || r.subCat)], ["Sub sub category", r => B(r.subSubCat)], ["Outlet", r => B(r.outlet)]].map(([label, get]) => {
         const h = document.createElement("div"); wrap.append(h);
@@ -16350,6 +16353,8 @@ document.readyState==='complete'?start():addEventListener('load',start);
 </script>
 <style>.ss-row>.dg-bar{display:flex;gap:8px;margin:0;padding:0}.ss-row>.dg-bar .dg-sp{display:none}
 .ss-f{display:flex;gap:8px;flex-wrap:wrap}.ss-f>.ms{position:relative;width:180px}#tab-barcode .ss-card{overflow:visible}
+#tab-barcode .ss-menu{left:0!important;right:auto!important;width:min(460px,calc(100vw - 80px))!important}
+#tab-barcode .ss-f>div:last-child .ms-menu{left:auto!important;right:0!important}
 .fsb,#ouSum{box-sizing:border-box;height:38px;align-items:center;gap:8px;padding:0 14px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 2px #0f172a0f;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}.fsb:hover,#ouSum:hover{border-color:#0f766e;background:#f0fdfa}.fsb:focus-visible,#ouSum:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.fsb::before{content:"";width:15px;height:15px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}.fsb-f{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18l-7 8v6l-4-2v-4z'/%3E%3C/svg%3E")}.fsb-x{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5'/%3E%3C/svg%3E");display:inline-flex;background:#0f766e;border-color:#0f766e;color:#fff}.fsb-x:hover{background:#115e59}.fsb-x.on{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5'/%3E%3C/svg%3E")}.fsb-f{display:none}.fs-tbl .fsb-f{display:inline-flex}body:has(.fs-tbl,.fs-tblf) #smartFs{display:none!important}
 .fs-tbl .ss-title,.fs-tbl .ss-hints,.fs-tbl .ss-kpis,.fs-nof .ss-f,.fs-nof .ss-switch,.fs-nof .ss-title,.fs-nof .ss-hints{display:none!important}
 .fs-anc{animation:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important;z-index:auto!important}
