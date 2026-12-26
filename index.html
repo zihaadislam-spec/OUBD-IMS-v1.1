@@ -259,7 +259,7 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
 #tab-barcode .ss-hero{padding-bottom:12px}
 #tab-barcode .ss-hints{margin-top:8px}
 #moduleSidebar .nav-tab svg{width:1.4rem!important;height:1.4rem!important;flex:0 0 1.4rem}
-#moduleSidebar.sidebar-collapsed .nav-tab svg{width:1.65rem!important;height:1.65rem!important;flex:0 0 1.65rem}
+#moduleSidebar.sidebar-collapsed .nav-tab svg{width:1.05rem!important;height:1.05rem!important;min-width:1.05rem;flex:0 0 1.05rem}
 #moduleSidebar.sidebar-collapsed .nav-tab{min-height:3.1rem}
 #moduleSidebar.sidebar-collapsed{width:4.25rem;min-width:4.25rem}
 #moduleSidebar .sidebar-toggle svg{width:1.3rem!important;height:1.3rem!important}
@@ -16129,7 +16129,8 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
     { k: "ss", label: "Sub sub category", g: "Hierarchy", def: 1 },
     { k: "value", label: "Stock value (cost)", g: "Price", def: 1, type: "num" },
     { k: "mrpValue", label: "Value at MRP", g: "Price", type: "num" },
-    { k: "barcode", label: "Barcode / code", g: "Identity", def: 1 },
+    { k: "barcode", label: "Barcode / code", g: "Identity", def: 1,
+      fmt: (v, r) => { const x = (t) => String(t).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); return r.codes && r.codes.size > 1 ? `<span class="bc-pop" tabindex="0" data-codes="${x([...r.codes].join("|"))}">${x(v)}</span>` : x(v || "—"); } },
   ];
   const DEF = COLS.filter(c => c.def).map(c => c.k);
   const S = { sel: new Set(DEF), inStock: false, sizeRow: true };
@@ -16182,7 +16183,7 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
       sellThrough: { fmt: (v) => `<div class="ss-st"><i style="width:${Math.min(100, v).toFixed(0)}%"></i><b>${v.toFixed(0)}%</b></div>` },
       sharePct: { fmt: (v) => (+v || 0).toFixed(1) + "%" },
       value: { fmt: (v) => fmt(v) }, mrpValue: { fmt: (v) => fmt(v) },
-      barcode: { fmt: (v) => `<span style="font-family:'JetBrains Mono',monospace">${esc(v)}</span>` },
+      barcode: { fmt: (v, r) => `<span style="font-family:'JetBrains Mono',monospace"${r.codes && r.codes.size > 1 ? ` class="bc-pop" tabindex="0" data-codes="${esc([...r.codes].join("|")).replace(/"/g, "&quot;")}"` : ""}>${esc(v)}</span>` },
       item: { cls: "ss-c-item" },
     };
     const list = [];
@@ -16475,6 +16476,34 @@ document.addEventListener('click',function(e){
   set('max-height',Math.max(220,H-m.getBoundingClientRect().top-12)+'px');set('overflow','auto');
  },0);
 },true);
+</script>
+<style>
+#moduleSidebar .nav-tab svg{width:13px!important;height:13px!important;min-width:13px;stroke-width:2}
+.bc-pop{cursor:pointer;border-bottom:1px dashed #0f766e;color:#0f766e;font-weight:700}
+#bcCard{position:fixed;z-index:400;width:240px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px #0f172a2e;padding:8px;font-size:12px}#bcCard[hidden]{display:none}
+#bcCard .h{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 8px;font-weight:800;border-bottom:1px solid #eef2f6}
+#bcCard .l{max-height:220px;overflow:auto}
+#bcCard button{cursor:pointer;border:0;background:none;color:#0f766e;font-weight:700;font-size:11px}
+#bcCard .l button{display:flex;justify-content:space-between;width:100%;padding:7px 6px;border-radius:7px;color:#0f172a;font:600 12px 'JetBrains Mono',monospace;user-select:text}#bcCard .l button:hover{background:#f0fdfa}#bcCard .l i{font-style:normal;color:#0f766e;font-size:11px}
+</style>
+<script id="v33-barcodes">
+(function(){
+var card=document.createElement('div'),codes=[],timer;card.id='bcCard';card.hidden=true;document.body.appendChild(card);
+function esc(t){return t.replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
+function copy(text,el){function ok(){var old=el.textContent;el.textContent='Copied ✓';setTimeout(function(){el.textContent=old},900)}
+ function old(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();if(document.execCommand('copy'))ok();t.remove()}
+ navigator.clipboard?navigator.clipboard.writeText(text).then(ok,old):old()}
+function show(t){clearTimeout(timer);codes=t.dataset.codes.split('|');
+ card.innerHTML='<div class="h"><span>'+codes.length+' barcodes</span><button type="button" data-all>Copy all</button></div><div class="l">'+codes.map(function(c,i){return'<button type="button" data-i="'+i+'"><span>'+esc(c)+'</span><i>Copy</i></button>'}).join('')+'</div>';
+ card.hidden=false;var r=t.getBoundingClientRect(),h=card.offsetHeight;
+ card.style.left=Math.max(8,Math.min(r.left,innerWidth-252))+'px';card.style.top=Math.max(8,r.bottom+h+8>innerHeight?r.top-h-4:r.bottom+4)+'px'}
+function later(){clearTimeout(timer);timer=setTimeout(function(){card.hidden=true},250)}
+['mouseover','focusin','click'].forEach(function(ev){document.addEventListener(ev,function(e){var t=e.target.closest&&e.target.closest('.bc-pop');if(t)show(t)})});
+document.addEventListener('mouseout',function(e){if(e.target.closest&&e.target.closest('.bc-pop,#bcCard'))later()});
+card.addEventListener('mouseover',function(){clearTimeout(timer)});
+card.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-all'))copy(codes.join('\n'),b);else copy(codes[+b.dataset.i],b.querySelector('i'))});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')card.hidden=true});
+})();
 </script>
 </body>
 </html>
