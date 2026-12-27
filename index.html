@@ -10488,8 +10488,8 @@ By Sold Qty
         let q = 0, v = 0;
         for (const r of state.stockRows || []) {
           if (!fl.every(([k, set]) => set.has(N(r[k]))) || (mf && !mf.has(N(r.mrp)))) continue;
-          const q = state.tableSearch.toLowerCase().trim();
-          if (q && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(q))) continue;
+          const sq = state.tableSearch.toLowerCase().trim();
+          if (sq && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(sq))) continue;
           q += r.qty; v += r.qty * r.mrp;
         }
         return card('Filtered Stock Qty', formatNumber(q), 'border-emerald-200 bg-emerald-50', 'current stock') + card('Filtered Stock Value', formatCurrency(v), 'border-amber-200 bg-amber-50', 'at MRP');
