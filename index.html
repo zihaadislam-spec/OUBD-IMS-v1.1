@@ -10390,6 +10390,8 @@ By Sold Qty
         for (const r of state.stockRows || []) {
           if (!fl.every(([k, v]) => v.has(NORM(r[k])))) continue;
           if (mf && !mf.has(NORM(r.mrp))) continue;
+          const q = state.tableSearch.toLowerCase().trim();
+          if (q && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(q))) continue;
           const k1 = sd.map(k => NORM(r[k])).join('||');
           add(sm, k1, r); add(sm, k1 + '@' + NORM(r.mrp), r);
           if (r.styleCode) { const k2 = NORM(r.styleCode) + '||' + fd.map(k => NORM(r[k])).join('||'); add(sm2, k2, r); add(sm2, k2 + '@' + NORM(r.mrp), r); }
@@ -10445,6 +10447,8 @@ By Sold Qty
         let q = 0, v = 0;
         for (const r of state.stockRows || []) {
           if (!fl.every(([k, set]) => set.has(N(r[k]))) || (mf && !mf.has(N(r.mrp)))) continue;
+          const q = state.tableSearch.toLowerCase().trim();
+          if (q && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(q))) continue;
           q += r.qty; v += r.qty * r.mrp;
         }
         return card('Filtered Stock Qty', formatNumber(q), 'border-emerald-200 bg-emerald-50', 'current stock') + card('Filtered Stock Value', formatCurrency(v), 'border-amber-200 bg-amber-50', 'at MRP');
