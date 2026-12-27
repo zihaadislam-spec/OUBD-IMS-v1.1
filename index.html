@@ -774,9 +774,17 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
             <div id="kpiFilteredStock" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">0</div>
             <div id="kpiFStockSub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">no outlet filter</div>
           </div>
+          <div class="relative overflow-hidden px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Filtered Sale Value</div>
+            <div id="kpiSaleValue" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">0</div>
+          </div>
+          <div class="relative overflow-hidden px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Day of Survive</div>
+            <div id="kpiDos" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">0</div>
+          </div>
           <div class="relative overflow-hidden px-3 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
             <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              <i data-lucide="boxes" class="w-3 h-3"></i> Current Stock
+              <i data-lucide="boxes" class="w-3 h-3"></i> Filtered Stock Value
             </div>
             <div id="kpiTotalStock" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">0</div>
           </div>
@@ -2132,7 +2140,8 @@ function splitItemDesc(raw, m) {
         const srRaw = findColumnValue(row, ["store rcv qty", "store receive qty", "store rcv"]);
         const storeRcv = parseFloat(String(srRaw ?? "").replace(/,/g, "")) || 0;
         const mrpS = parseFloat(String(findColumnValue(row, ["mrp", "sale price", "price"]) ?? "").replace(/,/g, "")) || 0;
-        return { outlet, category, midSubCat, matrixSubCat, subSubCat, subCat, item, color, size, ...identifiers, qty, stockVal, storeRcv, mrp: mrpS };
+        const vendor = String(findColumnValue(row, ["vendor_name", "vendor name", "vendor", "supplier name", "supplier"]) || "").trim();
+        return { outlet, category, midSubCat, matrixSubCat, subSubCat, subCat, item, color, size, ...identifiers, qty, stockVal, storeRcv, mrp: mrpS, vendor };
       }
 
       if (type === "sales") {
@@ -2157,7 +2166,7 @@ function splitItemDesc(raw, m) {
             if (typeof v === "number") { const f = v % 1; if (f > 1e-6) return Math.floor(f * 24 + 1e-6) % 24; continue; }
             const m = String(v ?? "").match(/(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*([AaPp])?/); if (!m || (!m[3] && +m[1] === 0 && +m[2] === 0)) continue;
             return m[3] ? +m[1] % 12 + (m[3].toLowerCase() === "p" ? 12 : 0) : +m[1] % 24; } return -1; })(),
-          vendor: String(findColumnValue(row, ["vendor_name", "vendor name"]) || "").trim(),
+          vendor: String(findColumnValue(row, ["vendor_name", "vendor name", "vendor", "supplier name", "supplier"]) || "").trim(),
           cpu: cpuRaw === "" ? null : Number(String(cpuRaw).replace(/,/g, "")),
           mrp: mrpRaw === "" ? null : Number(String(mrpRaw).replace(/,/g, "")),
           netAmt: Number.isFinite(netAmt) ? netAmt : null,
@@ -3558,7 +3567,7 @@ html.dark .cs-bar{background:#1e293b}html.dark .cs-card p,html.dark .cs-sub,html
       return {
         startDateStr, endDateStr, refDateStr,
         sInt: toInt(startDateStr), eInt: toInt(endDateStr), refInt: toInt(refDateStr),
-        d7: toInt(d7Obj.toISOString().slice(0, 10)), d30: toInt(d30Obj.toISOString().slice(0, 10)), d90: toInt(d90Obj.toISOString().slice(0, 10)),
+        d7: toInt(d7Obj.toISOString().slice(0, 10)), d30: toInt(d30Obj.toISOString().slice(0, 10)), rangeStart: startDateStr, rangeEnd: endDateStr, d90: toInt(d90Obj.toISOString().slice(0, 10)),
         hasRange: !!(startDateStr || endDateStr),
         mainSet: appState.mainCatFilterActive ? appState.selectedMainCats : null,
         midSet: appState.midSubCatFilterActive ? appState.selectedMidSubCats : null,
@@ -3662,6 +3671,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
           if (!(f.cat[cat[i]] && f.mid[mid[i]] && f.sub[sub[i]] && f.item[item[i]])) continue;
           if (f.kw && !f.kw[f.hay[i]]) continue;
           e.stockQty += qty[i];
+          e.stockVal = (e.stockVal || 0) + qty[i] * (+((T.rows || [])[i] || {}).mrp || 0);
         }
       }
 
@@ -3686,6 +3696,10 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
         } else {
           item.dailyAvg = 0;
         }
+        const ranged = ctx.rangeStart || ctx.rangeEnd;
+        item.dosRate = ranged
+          ? item.sellQty / Math.max(1, diffDaysInclusive(ctx.rangeStart || item.firstSellDate || ctx.refDateStr, ctx.refDateStr))
+          : (item.sell1m || 0) / 30;
       });
 
       if (document.getElementById("hideZeroToggle")?.checked) {
@@ -3810,6 +3824,12 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       // Filtered Result card = what the outlet filter leaves
       const fSell = cardsData.reduce((a, b) => a + b.sellQty, 0), fStock = cardsData.reduce((a, b) => a + b.stockQty, 0);
       const fEl = document.getElementById("kpiFilteredSell");
+      {
+        const sum = k => cardsData.reduce((a, b) => a + (+b[k] || 0), 0), tk = v => "৳" + Math.round(v).toLocaleString("en-IN"), rate = sum("dosRate");
+        document.getElementById("kpiSaleValue").textContent = tk(sum("_sellVal"));
+        document.getElementById("kpiDos").textContent = rate ? Math.round(fStock / rate) + " days" : "—";
+        setTimeout(() => { document.getElementById("kpiTotalStock").textContent = tk(sum("stockVal")); }, 0);
+      }
       document.getElementById("kpiFilteredStock").textContent = fStock.toLocaleString();
       document.getElementById("kpiFStockSub").textContent = appState.outletFilterActive
         ? `${cardsData.length} of ${allData.length} outlets${totalStock ? " · " + (fStock / totalStock * 100).toFixed(1) + "% of total" : ""}`
@@ -3884,6 +3904,10 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
                 </span>
               </div>
               ${hasActivity ? `<span class="shrink-0 mt-0.5 w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]" title="Active"></span>` : `<span class="shrink-0 mt-0.5 w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" title="No activity"></span>`}
+            </div>
+
+            <div class="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex justify-between gap-2 text-[11px] font-bold">
+              <span>Day of Survive</span><span class="font-mono">${item.dosRate > 0 ? Math.round(item.stockQty / item.dosRate) + " days" : "No sale"}</span>
             </div>
 
             <!-- Contribution Panel: sell share among outlets, item share of outlet sales (net sales value), stock share among outlets -->
@@ -10330,12 +10354,13 @@ By Sold Qty
     COLS.splice(2, 0, { key: 'year', label: 'Year' });
     COLS.splice(10, 0, { key: 'colour', label: 'Color' }, { key: 'size', label: 'Size' });
     COLS.push({ key: 'stock', label: 'Current Stock', num: true }, { key: 'stockVal', label: 'Stock Value (MRP)', num: true }, { key: 'stockCost', label: 'Stock Cost (CPU)', num: true });
+    COLS.push({ key: 'vendor', label: 'Vendor' }, { key: 'perDay', label: 'Avg / Day', num: true }, { key: 'dos', label: 'Day of Survive', num: true });
     const DIMS = COLS.filter(c => !c.num).map(c => c.key);
     COLS.push({ key: 'asp', label: 'Avg Price', num: true }, { key: 'discPct', label: 'Disc %', num: true }, { key: 'share', label: 'Share %', num: true }, { key: 'ratio', label: 'Size Ratio' });
-    const MEAS = ['mrp', 'stock', 'stockVal', 'stockCost', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt', 'asp', 'discPct', 'share', 'ratio'];
-    const pick = { dims: ['category'], meas: ['qty', 'stock', 'stockVal', 'netAmt', 'share'], hidden: new Set() };
+    const MEAS = ['perDay', 'dos', 'mrp', 'stock', 'stockVal', 'stockCost', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt', 'asp', 'discPct', 'share', 'ratio'];
+    const pick = { dims: ['category'], meas: ['qty', 'stock', 'perDay', 'dos', 'stockVal', 'netAmt', 'share'], hidden: new Set() };
     const COL = Object.fromEntries(COLS.map(c => [c.key, c]));
-    const RAW_VIEW = ['date','month','store','code','category','subcategory','subsubcategory','styleCode','item','colour','size','mrp','subTotal','qty','disc','rtn','netAmt'];
+    const RAW_VIEW = ['date','month','store','code','category','subcategory','subsubcategory','styleCode','item','vendor','colour','size','mrp','subTotal','qty','disc','rtn','netAmt'];
     const SUM_VIEW = ['category', 'subcategory', 'subsubcategory', 'styleCode', 'item', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt'];
     // When a Month column-filter is active, Item Summary collapses to: Month name + month totals
     const MONTH_VIEW = ['month', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt'];
@@ -10354,7 +10379,37 @@ By Sold Qty
       const rows = !b.startDate && !b.endDate ? k : k.filter(r => (!b.startDate || r.date >= b.startDate) && (!b.endDate || r.date <= b.endDate));
       bdCache = { k, a: b.startDate, b: b.endDate, rows }; return rows;
     }
+    // Gives every stock line its vendor: the stock file's own value first, otherwise a match from sales
+    // (barcode, then style code + colour + size). A key sold under two different vendors is never guessed.
+    function fillStockVendors() {
+      if (state.vendorFor === state.stockRows && state.vendorSales === state.rawData) return;
+      state.vendorFor = state.stockRows; state.vendorSales = state.rawData;
+      const N = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+      const keys = (r, byItem) => {
+        const s = N(r.styleCode), c = N(r.colour), z = N(r.size), k = [];
+        if (r.barcode) k.push('b|' + N(r.barcode));
+        if (s) k.push('s|' + s + '|' + c + '|' + z, 's|' + s + '|' + c, 's|' + s);
+        if (byItem) k.push('i|' + N(r.category) + '|' + N(r.subcategory) + '|' + N(r.item));
+        return k;
+      };
+      const map = new Map(), seen = new Set();   // key -> vendor, or null when vendors conflict
+      for (const x of state.rawData) {
+        if (!x.vendor || x.vendor === 'NA') continue;
+        const id = [x.barcode, x.styleCode, x.colour, x.size, x.category, x.subcategory, x.item, x.vendor].join('\u0001');
+        if (seen.has(id)) continue; seen.add(id);
+        for (const k of keys(x, true)) {
+          const old = map.get(k);
+          if (old === undefined) map.set(k, x.vendor); else if (old !== null && N(old) !== N(x.vendor)) map.set(k, null);
+        }
+      }
+      for (const r of state.stockRows || []) {
+        let found = r.fileVendor;
+        if (!found) for (const k of keys(r, !r.styleCode)) { const v = map.get(k); if (v) { found = v; break; } }
+        r.vendor = found || 'NA';
+      }
+    }
     function rebuildTable() {
+      fillStockVendors();
       state.shown = 200; const sc = document.getElementById('tblScroll'); if (sc) sc.scrollTop = 0;
       const act = Object.entries(state.colFilters).filter(([, v]) => v.size);
       const term = state.tableSearch.toLowerCase().trim();
@@ -10371,10 +10426,19 @@ By Sold Qty
       let data = rows;
       if (state.tableView === 'summary') {
         const map = new Map(); let total = 0;
+      const bd = state.bd, cf = state.colFilters;
+      const dated = !!(bd.startDate || bd.endDate || ['date', 'month', 'year'].some(k => cf[k] && cf[k].size));
+      let lo = '', hi = '';
+      for (const x of rows) { if (!lo || x.date < lo) lo = x.date; if (x.date > hi) hi = x.date; }
+      let latest = hi; if (!dated) for (const x of bdRows()) if (x.date > latest) latest = x.date;
+      const from = dated ? (bd.startDate || lo) : new Date(new Date(latest || 0).getTime() - 29 * 864e5).toISOString().slice(0, 10);
+      const to = dated ? (bd.endDate || hi) : latest;
+      const days = dated ? Math.max(1, Math.round((new Date(to) - new Date(from)) / 864e5) + 1 || 1) : 30;
         for (const r of rows) {
           const key = pick.dims.map(k => r[k]).join('||');
           let e = map.get(key);
           if (!e) { e = { qty: 0, subTotal: 0, disc: 0, rtn: 0, netAmt: 0, _m: new Set(), _z: {}, _sc: new Set() }; pick.dims.forEach(k => e[k] = r[k]); map.set(key, e); }
+          if (!dated && r.date >= from) e._q30 = (e._q30 || 0) + r.qty;
           if (r.styleCode) e._sc.add(r.styleCode);
           e.qty += r.qty; e.subTotal += r.subTotal; e.disc += r.disc; e.rtn += r.rtn; e.netAmt += r.netAmt; total += r.netAmt;
           e._m.add(r.mrp); e._z[r.size] = (e._z[r.size] || 0) + r.qty;
@@ -10383,13 +10447,15 @@ By Sold Qty
         // Current stock is joined to the sales groups by NORMALISED text (trim, collapse spaces, ignore case) - sales and stock
         // reports often spell the same item / colour slightly differently. If the names still do not meet, the style code is used.
         const NORM = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
-        const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), fd = pick.dims.filter(k => ['store', 'colour', 'size'].includes(k)), sm = new Map(), sm2 = new Map();
+        const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), fd = pick.dims.filter(k => ['store', 'colour', 'size', 'vendor'].includes(k)), sm = new Map(), sm2 = new Map();
         const fl = Object.entries(state.colFilters).filter(([k, v]) => v.size && !['date', 'month', 'year', 'code', 'mrp'].includes(k)).map(([k, v]) => [k, new Set([...v].map(NORM))]);
         const mf = state.colFilters.mrp && state.colFilters.mrp.size ? new Set([...state.colFilters.mrp].map(NORM)) : null;
         const add = (m, key, r) => { const x = m.get(key) || [0, 0, 0]; x[0] += r.qty; x[1] += r.qty * r.mrp; x[2] += r.qty * r.cpu; m.set(key, x); };
         for (const r of state.stockRows || []) {
           if (!fl.every(([k, v]) => v.has(NORM(r[k])))) continue;
           if (mf && !mf.has(NORM(r.mrp))) continue;
+          const q = state.tableSearch.toLowerCase().trim();
+          if (q && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(q))) continue;
           const k1 = sd.map(k => NORM(r[k])).join('||');
           add(sm, k1, r); add(sm, k1 + '@' + NORM(r.mrp), r);
           if (r.styleCode) { const k2 = NORM(r.styleCode) + '||' + fd.map(k => NORM(r[k])).join('||'); add(sm2, k2, r); add(sm2, k2 + '@' + NORM(r.mrp), r); }
@@ -10411,6 +10477,9 @@ By Sold Qty
           [e.stock, e.stockVal, e.stockCost] = v || [0, 0, 0];
         });
         data.forEach(e => {
+          const sold = dated ? e.qty : e._q30, rate = sold > 0 ? sold / days : 0;
+          e.perDay = +rate.toFixed(2);
+          e.dos = !(e.stock > 0) ? 0 : rate ? Math.round(e.stock / rate) : 99999;
           e.mrp = e._m.size === 1 ? [...e._m][0] : Math.round([...e._m].reduce((x, y) => x + y, 0) / e._m.size);
           e.asp = e.qty ? Math.round(e.netAmt / e.qty) : 0; e.discPct = e.subTotal ? +(e.disc / e.subTotal * 100).toFixed(1) : 0;
           e.share = total ? +(e.netAmt / total * 100).toFixed(2) : 0; e.ratio = sizeRatio(e._z);
@@ -10440,14 +10509,18 @@ By Sold Qty
         card('Invoices', formatNumber(inv.size), '', formatNumber(outs.size) + ' outlets · ' + formatNumber(items.size) + ' items') + stockCards();
       function stockCards() {
         const N = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(), F = state.colFilters;
-        const fl = ['store', 'category', 'subcategory', 'subsubcategory', 'styleCode', 'item', 'colour', 'size'].filter(k => F[k] && F[k].size).map(k => [k, new Set([...F[k]].map(N))]);
+        const fl = ['store', 'category', 'subcategory', 'subsubcategory', 'styleCode', 'item', 'vendor', 'colour', 'size'].filter(k => F[k] && F[k].size).map(k => [k, new Set([...F[k]].map(N))]);
         const mf = F.mrp && F.mrp.size ? new Set([...F.mrp].map(N)) : null, sc = new Set(mf ? rows.map(r => N(r.styleCode)).filter(Boolean) : []);
-        let q = 0, v = 0;
+        let q = 0, v = 0, unknown = 0;
         for (const r of state.stockRows || []) {
-          if (!fl.every(([k, set]) => set.has(N(r[k]))) || (mf && !mf.has(N(r.mrp)))) continue;
+          const noVendor = !!(F.vendor && F.vendor.size) && r.vendor === 'NA';
+          if (!fl.every(([k, set]) => (noVendor && k === 'vendor') || set.has(N(r[k]))) || (mf && !mf.has(N(r.mrp)))) continue;
+          const sq = state.tableSearch.toLowerCase().trim();
+          if (sq && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(sq))) continue;
+          if (noVendor && !F.vendor.has('NA')) { unknown += r.qty; continue; }
           q += r.qty; v += r.qty * r.mrp;
         }
-        return card('Filtered Stock Qty', formatNumber(q), 'border-emerald-200 bg-emerald-50', 'current stock') + card('Filtered Stock Value', formatCurrency(v), 'border-amber-200 bg-amber-50', 'at MRP');
+        return card('Filtered Stock Qty', formatNumber(q), 'border-emerald-200 bg-emerald-50', unknown ? formatNumber(unknown) + ' pcs have unknown vendor' : 'current stock') + card('Filtered Stock Value', formatCurrency(v), 'border-amber-200 bg-amber-50', 'at MRP');
       }
     }
 
@@ -10467,7 +10540,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
     window.loadHostStock = function (arr) {
       const v = (x, d) => String(x || d).trim();
       state.stockRows = arr.map(r => ({ store: v(r.outlet, ''), category: v(r.category, 'Uncategorized'), subcategory: v(r.midSubCat, 'Uncategorized'), subsubcategory: v(r.subCat, 'Uncategorized'),
-        styleCode: v(r.styleCode, ''), item: v(r.item, 'Unnamed Item'), colour: v(r.color, 'NA'), size: v(r.size, 'STD'), mrp: +r.mrp || 0, cpu: +r.cpu || 0, qty: +r.qty || 0 }));
+        styleCode: v(r.styleCode, ''), item: v(r.item, 'Unnamed Item'), colour: v(r.color, 'NA'), size: v(r.size, 'STD'), vendor: String(r.vendor || '').trim(), fileVendor: String(r.vendor || '').trim(), barcode: v(r.userBarcode || r.barcode, ''), mrp: +r.mrp || 0, cpu: +r.cpu || 0, qty: +r.qty || 0 }));
       if (state.rawData.length) rebuildTable();
       SM.opt = null; if (document.getElementById('sizeMix')) sizeMix();
     };
@@ -10629,6 +10702,8 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
     function cellHtml(k, r) {
       const v = r[k] === undefined ? '' : r[k];
       if (k === 'month') return `<td class="py-2.5 px-4 whitespace-nowrap text-slate-600">${optLabel('month', v)}</td>`;
+      if (k === 'perDay') return `<td class="py-2.5 px-4 text-right">${(+v || 0).toFixed(2)}</td>`;
+      if (k === 'dos') return `<td class="py-2.5 px-4 text-right font-semibold">${v >= 99999 ? 'No sale' : Math.round(v || 0) + ' days'}</td>`;
       if (k === 'stock') return `<td class="py-2.5 px-4 text-right font-semibold">${Math.round(v).toLocaleString('en-IN')}</td>`;
       if (k === 'share') return `<td class="py-2.5 px-4 min-w-[130px]"><div class="text-right font-bold">${v}%</div><div class="h-1.5 rounded bg-slate-100"><div class="h-1.5 rounded bg-indigo-500" style="width:${Math.max(0, Math.min(100, v))}%"></div></div></td>`;
       if (k === 'discPct') return `<td class="py-2.5 px-4 text-right">${v}%</td>`;
@@ -10942,7 +11017,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
           rows.push({ store: intern(r.outlet || ''), code: intern(r.invoice || r.code || r.barcode || ''), date: intern(date), month: intern(date.slice(0, 7)),
             category: intern(r.category || 'Uncategorized'), subcategory: intern(r.midSubCat || 'Uncategorized'), subsubcategory: intern(r.subCat || 'Uncategorized'),
             styleCode: intern(String(r.styleCode || '').trim()),
-            item: intern(r.item || 'Unnamed Item'), colour: intern(r.color || 'NA'), size: intern(r.size || 'STD'), year: intern(date.slice(0, 4)), mrp, subTotal: sub, qty: q, disc, rtn, netAmt: r.netAmt != null ? r.netAmt : sub - disc - rtn });
+            item: intern(r.item || 'Unnamed Item'), barcode: intern(r.userBarcode || r.barcode || ''), vendor: intern(r.vendor || 'NA'), colour: intern(r.color || 'NA'), size: intern(r.size || 'STD'), year: intern(date.slice(0, 4)), mrp, subTotal: sub, qty: q, disc, rtn, netAmt: r.netAmt != null ? r.netAmt : sub - disc - rtn });
         }
         if (en < arr.length) {
           badge.textContent = `Preparing ${Math.round(en / arr.length * 100)}%...`;
