@@ -14208,6 +14208,12 @@ button.fsb:hover{filter:brightness(1.06)}
       <label class="switch-pill"><input type="checkbox" id="optDos" checked /> DOS (Days of Supply)</label>
       <label class="switch-pill"><input type="checkbox" id="opt7dAvg" /> 7-Day Daily Avg Sales</label>
       <label class="switch-pill"><input type="checkbox" id="optRowTotal" checked /> Grand Total Column</label>
+      <label class="switch-pill"><input type="checkbox" id="optLastDay" checked /> Last Day Sales</label>
+      <label class="switch-pill"><input type="checkbox" id="optTotalSale" checked /> Total Sale</label>
+      <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px">
+        <span style="font-size:12px;font-weight:700;color:var(--text-muted)">Sale Date Range:</span>
+        <div style="display:flex;gap:6px;align-items:center"><input type="date" id="saleFrom" aria-label="Sale from"><input type="date" id="saleTo" aria-label="Sale to"></div>
+      </div>
     </div>
     </div>
   </section>
@@ -15051,6 +15057,10 @@ button.fsb:hover{filter:brightness(1.06)}
     const refDate = document.getElementById('refDate').value || state.maxDate;
     const prevDate = shiftISO(refDate, -1);
     const d7Start = shiftISO(refDate, -6);
+    const from = document.getElementById('saleFrom').value, to = document.getElementById('saleTo').value;
+    let lastDay = '';
+    state.salesDaily.forEach((rec, key) => { const d = key.split('|')[4]; if (d <= refDate && d > lastDay) lastDay = d; });
+
 
     const valBasis = document.getElementById('valBasis').value;
     const optDaySplit = document.getElementById('optDaySplit').checked;
@@ -15121,7 +15131,7 @@ button.fsb:hover{filter:brightness(1.06)}
     stores.forEach(st => {
       matrix[st] = {};
       activeCols.forEach(c => {
-        matrix[st][c] = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, s7dQty: 0, stockQty: 0, stockCpuVal: 0, stockMrpVal: 0, mrpSum: 0, cnt: 0 };
+        matrix[st][c] = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, lQty: 0, tQty: 0, tAmt: 0, s7dQty: 0, stockQty: 0, stockCpuVal: 0, stockMrpVal: 0, mrpSum: 0, cnt: 0 };
       });
     });
 
@@ -15149,6 +15159,9 @@ button.fsb:hover{filter:brightness(1.06)}
       const cell = matrix[store][colVal];
       cell.mrpSum += rec.mrpSum;
       cell.cnt += rec.cnt;
+
+      if (dt === lastDay) cell.lQty += rec.qty;
+      if ((!from || dt >= from) && (!to || dt <= to)) { cell.tQty += rec.qty; cell.tAmt += rec.amt; }
 
       if (dt === prevDate) {
         cell.d1Qty += rec.qty;
@@ -15199,15 +15212,17 @@ button.fsb:hover{filter:brightness(1.06)}
     subCols.push({ key: 's2dQty', label: 'Last 2D Sales' });
     if (opt2dAmt) subCols.push({ key: 's2dAmt', label: 'Last 2D Net (৳)' });
     if (opt7dAvg) subCols.push({ key: 'avg7d', label: '7D Daily Avg' });
+    if (document.getElementById('optLastDay').checked) subCols.push({ key: 'lQty', label: `Last Day${lastDay ? ' (' + fmtShortDate(lastDay) + ')' : ''}` });
+    if (document.getElementById('optTotalSale').checked) subCols.push({ key: 'tQty', label: 'Total Sale Qty' }, { key: 'tAmt', label: 'Total Sale (৳)' });
     subCols.push({ key: 'stockQty', label: 'Current Stock' });
     subCols.push({ key: 'stockVal', label: 'Stock Value (৳)' });
     if (optDos) subCols.push({ key: 'dos', label: 'DOS (Days)' });
 
     const colTotals = {};
     activeCols.forEach(c => {
-      colTotals[c] = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, s7dQty: 0, stockQty: 0, stockVal: 0 };
+      colTotals[c] = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, lQty: 0, tQty: 0, tAmt: 0, s7dQty: 0, stockQty: 0, stockVal: 0 };
     });
-    const grand = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, s7dQty: 0, stockQty: 0, stockVal: 0 };
+    const grand = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, lQty: 0, tQty: 0, tAmt: 0, s7dQty: 0, stockQty: 0, stockVal: 0 };
 
     const stockOutList = [];
     const overStockList = [];
@@ -15221,7 +15236,7 @@ button.fsb:hover{filter:brightness(1.06)}
         colTotals[c].d1Qty += cell.d1Qty;
         colTotals[c].d0Qty += cell.d0Qty;
         colTotals[c].s2dQty += cell.s2dQty;
-        colTotals[c].s2dAmt += cell.s2dAmt;
+        colTotals[c].s2dAmt += cell.s2dAmt; colTotals[c].lQty += cell.lQty; colTotals[c].tQty += cell.tQty; colTotals[c].tAmt += cell.tAmt;
         colTotals[c].s7dQty += cell.s7dQty;
         colTotals[c].stockQty += cell.stockQty;
         colTotals[c].stockVal += sVal;
@@ -15229,7 +15244,7 @@ button.fsb:hover{filter:brightness(1.06)}
         grand.d1Qty += cell.d1Qty;
         grand.d0Qty += cell.d0Qty;
         grand.s2dQty += cell.s2dQty;
-        grand.s2dAmt += cell.s2dAmt;
+        grand.s2dAmt += cell.s2dAmt; grand.lQty += cell.lQty; grand.tQty += cell.tQty; grand.tAmt += cell.tAmt;
         grand.s7dQty += cell.s7dQty;
         grand.stockQty += cell.stockQty;
         grand.stockVal += sVal;
@@ -15290,6 +15305,7 @@ button.fsb:hover{filter:brightness(1.06)}
         else if (sc.key === 'd0Qty') out += `<td>${fmtInt(obj.d0Qty)}</td>`;
         else if (sc.key === 's2dQty') out += `<td style="font-weight:700;">${fmtInt(obj.s2dQty)}</td>`;
         else if (sc.key === 's2dAmt') out += `<td>${fmtInt(obj.s2dAmt)}</td>`;
+        else if (sc.key === 'lQty' || sc.key === 'tQty' || sc.key === 'tAmt') out += `<td style="font-weight:700;">${fmtInt(obj[sc.key])}</td>`;
         else if (sc.key === 'avg7d') out += `<td>${fmtOne(obj.s7dQty / 7)}</td>`;
         else if (sc.key === 'stockQty') {
           out += state.hasStockFile
@@ -15312,7 +15328,7 @@ button.fsb:hover{filter:brightness(1.06)}
 
     stores.forEach(st => {
       html += `<tr><td class="freeze-col">${st}</td>`;
-      const rowSum = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, s7dQty: 0, stockQty: 0, resolvedVal: 0, dos: null };
+      const rowSum = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, lQty: 0, tQty: 0, tAmt: 0, s7dQty: 0, stockQty: 0, resolvedVal: 0, dos: null };
 
       activeCols.forEach(c => {
         const cell = matrix[st][c];
@@ -15320,7 +15336,7 @@ button.fsb:hover{filter:brightness(1.06)}
         rowSum.d1Qty += cell.d1Qty;
         rowSum.d0Qty += cell.d0Qty;
         rowSum.s2dQty += cell.s2dQty;
-        rowSum.s2dAmt += cell.s2dAmt;
+        rowSum.s2dAmt += cell.s2dAmt; rowSum.lQty += cell.lQty; rowSum.tQty += cell.tQty; rowSum.tAmt += cell.tAmt;
         rowSum.s7dQty += cell.s7dQty;
         rowSum.stockQty += cell.stockQty;
         rowSum.resolvedVal += cell.resolvedVal;
@@ -15397,7 +15413,7 @@ button.fsb:hover{filter:brightness(1.06)}
     renderMatrix();
   });
 
-  ['groupLevel', 'refDate', 'valBasis', 'optDaySplit', 'opt2dAmt', 'optDos', 'opt7dAvg', 'optRowTotal'].forEach(id => {
+  ['groupLevel', 'refDate', 'valBasis', 'optDaySplit', 'opt2dAmt', 'optDos', 'opt7dAvg', 'optRowTotal', 'optLastDay', 'optTotalSale', 'saleFrom', 'saleTo'].forEach(id => {
     document.getElementById(id).addEventListener('change', renderMatrix);
   });
   document.getElementById('outletSearch').addEventListener('input', renderMatrix);
@@ -15420,6 +15436,7 @@ button.fsb:hover{filter:brightness(1.06)}
       if (sc.key === 'd1Qty') return obj.d1Qty;
       if (sc.key === 'd0Qty') return obj.d0Qty;
       if (sc.key === 's2dQty') return obj.s2dQty;
+      if (sc.key === 'lQty' || sc.key === 'tQty' || sc.key === 'tAmt') return Math.round(obj[sc.key]);
       if (sc.key === 's2dAmt') return Math.round(obj.s2dAmt);
       if (sc.key === 'avg7d') return Number((obj.s7dQty / 7).toFixed(2));
       if (sc.key === 'stockQty') return state.hasStockFile ? obj.stockQty : 'N/A';
@@ -15494,7 +15511,7 @@ button.fsb:hover{filter:brightness(1.06)}
         outletCell.border = cellBorder;
         outletCell.alignment = { horizontal: 'left', vertical: 'middle' };
 
-        const rowSum = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, s7dQty: 0, stockQty: 0, resolvedVal: 0, dos: null };
+        const rowSum = { d1Qty: 0, d0Qty: 0, s2dQty: 0, s2dAmt: 0, lQty: 0, tQty: 0, tAmt: 0, s7dQty: 0, stockQty: 0, resolvedVal: 0, dos: null };
         let c = 2;
         activeCols.forEach(colName => {
           const cell = matrix[st][colName];
@@ -15508,7 +15525,7 @@ button.fsb:hover{filter:brightness(1.06)}
             c++;
           });
           rowSum.d1Qty += cell.d1Qty; rowSum.d0Qty += cell.d0Qty; rowSum.s2dQty += cell.s2dQty;
-          rowSum.s2dAmt += cell.s2dAmt; rowSum.s7dQty += cell.s7dQty; rowSum.stockQty += cell.stockQty;
+          rowSum.s2dAmt += cell.s2dAmt; rowSum.lQty += cell.lQty; rowSum.tQty += cell.tQty; rowSum.tAmt += cell.tAmt; rowSum.s7dQty += cell.s7dQty; rowSum.stockQty += cell.stockQty;
           rowSum.resolvedVal += cell.resolvedVal;
         });
         if (optRowTotal) {
