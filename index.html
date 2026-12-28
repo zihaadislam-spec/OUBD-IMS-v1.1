@@ -1009,8 +1009,9 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
         </div>
         <div class="v22-kpis">
           <div><span>Challan lines</span><b id="tfKRows">0</b></div><div><span>Total qty</span><b id="tfKQty">0</b></div>
-          <div><span>Challans</span><b id="tfKCh">0</b></div><div><span>Receiving outlets</span><b id="tfKTo">0</b></div><div><span>Total value</span><b id="tfKVal">৳0</b></div>
+          <div><span>Challans</span><b id="tfKCh">0</b></div><div><span>Sent from</span><b id="tfKFrom">0</b><small class="tf-n" id="tfNFrom"></small></div><div><span>Received by</span><b id="tfKTo">0</b><small class="tf-n" id="tfNTo"></small></div><div><span>Total value</span><b id="tfKVal">৳0</b></div>
         </div>
+        <div id="tfInsight"></div>
         <div id="transferTableContainer"></div>
       </div>
     </section>
@@ -5397,6 +5398,25 @@ function DataGrid(host, o) {
 
 /* ===== Transfer tab ===== */
 let tfGrid = null;
+const TF_DIM = { Route: r => (r.from || "?") + " → " + (r.to || "?"), Sender: r => r.from || "?", Receiver: r => r.to || "?", Size: r => r.size || "—", Color: r => r.color || "—", Month: r => String(r.date || "").slice(0, 7) || "—" };
+let tfTab = "Route", tfPick = null, tfView = [];
+function tfGroups() { const m = new Map(); for (const r of tfView) { const k = TF_DIM[tfTab](r); let e = m.get(k); if (!e) m.set(k, e = { k, qty: 0, val: 0, lines: 0, ch: new Set() }); e.qty += r.qty; e.val += r.value || 0; e.lines++; e.ch.add(r.challan); } return [...m.values()].sort((a, b) => tfTab === "Month" ? a.k.localeCompare(b.k) : b.qty - a.qty); }
+function tfInsight(v) {
+  const box = document.getElementById("tfInsight"); if (!box) return; tfView = v;
+  const names = (id, n, key) => { const a = [...new Set(v.map(r => r[key]))]; const c = document.getElementById(n); if (id) document.getElementById(id).textContent = a.length; if (c) { c.textContent = a.slice(0, 3).join(", ") + (a.length > 3 ? " +" + (a.length - 3) : ""); c.title = a.join(", "); } };
+  names("tfKFrom", "tfNFrom", "from"); names(null, "tfNTo", "to");
+  let pending = 0, days = 0, n = 0; for (const r of v) { if (!r.rcvDate) pending += r.qty; else { const d = (Date.parse(r.rcvDate) - Date.parse(r.date)) / 864e5; if (d >= 0) { days += d; n++; } } }
+  const g = tfGroups(), max = Math.max(1, ...g.map(e => e.qty));
+  box.innerHTML = `<div class="tf-top">${Object.keys(TF_DIM).map(k => `<button type="button" data-tab="${k}" class="${k === tfTab ? "on" : ""}">${k}</button>`).join("")}<span>Not yet received: <b>${pending.toLocaleString()} pcs</b></span><span>Average transit: <b>${n ? (days / n).toFixed(1) + " days" : "—"}</b></span><button type="button" data-csv>Export summary</button></div>` +
+    (tfPick ? `<button type="button" class="tf-clear" data-clear>Showing ${safeCell(tfPick.v)} ✕</button>` : "") +
+    `<div class="tf-list">${g.slice(0, 50).map((e, i) => `<button type="button" data-i="${i}"><b>${safeCell(e.k)}</b><span>${e.qty.toLocaleString()} pcs, ${e.ch.size} challan, ৳${Math.round(e.val).toLocaleString()}</span><i style="width:${Math.max(2, e.qty / max * 100)}%"></i></button>`).join("")}</div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("#tfInsight button"); if (!b) return; const d = b.dataset;
+  if (d.tab) { tfTab = d.tab; tfInsight(tfView); return; }
+  if (d.csv !== undefined) { const q = x => `"${String(x).replace(/"/g, '""')}"`; downloadCSV([[tfTab, "Qty", "Challans", "Lines", "Value"], ...tfGroups().map(x => [x.k, x.qty, x.ch.size, x.lines, Math.round(x.val)])].map(r => r.map(q).join(",")).join("\n"), "transfer_summary.csv"); return; }
+  tfPick = d.clear !== undefined ? null : { d: tfTab, v: tfGroups()[+d.i].k }; renderTransferTracker();
+});
 function renderTransferTracker() {
   const host = document.getElementById("transferTableContainer"); if (!host) return;
   const dFmt = (v) => v ? safeCell(formatDisplayDate(v)) : "—";
@@ -5413,10 +5433,10 @@ function renderTransferTracker() {
       { k: "status", label: "Status", fmt: (v) => `<span class="pill ${/transit/i.test(v) ? "w" : ""}">${safeCell(v)}</span>` }
     ],
     onView: (v) => { let q = 0, val = 0; const ch = new Set(), to = new Set(); for (const r of v) { q += r.qty; val += r.value || 0; ch.add(r.challan); to.add(r.to); }
-      set("tfKRows", v.length.toLocaleString()); set("tfKQty", q.toLocaleString()); set("tfKCh", ch.size.toLocaleString()); set("tfKTo", to.size); set("tfKVal", "৳" + Math.round(val).toLocaleString()); }
+      set("tfKRows", v.length.toLocaleString()); set("tfKQty", q.toLocaleString()); set("tfKCh", ch.size.toLocaleString()); set("tfKTo", to.size); set("tfKVal", "৳" + Math.round(val).toLocaleString()); tfInsight(v); }
   });
   enrichTransfer();
-  tfGrid.setRows(appState.transfer);
+  tfGrid.setRows(tfPick ? appState.transfer.filter(r => TF_DIM[tfPick.d](r) === tfPick.v) : appState.transfer);
   if (window.lucide) lucide.createIcons();
 }
 
@@ -15716,7 +15736,7 @@ function renderBarcodeSearch() {
   bsGrid = DataGrid(document.getElementById("bsGrid"), { name: "barcode_stock_search", infinite: true, cols, empty: "No rows.",
     onView: (v) => {
       let qty = 0, val = 0, mrpv = 0, sold = 0; const o = new Set(), it = new Set(), sz = {};
-      for (const r of v) { qty += r.total; val += r.value; mrpv += r.total * r.mrp; sold += r.saleQty || 0; o.add(r.outlet); it.add(r.style || r.item); for (const s of sizes) sz[s] = (sz[s] || 0) + r["sz_" + s]; }
+      for (const r of v) { qty += r.total; val += r.value; mrpv += r.total * r.mrp; sold += r.saleQty || 0; if (r.outs) r.outs.forEach(x => o.add(x)); else o.add(r.outlet); it.add(r.style || r.item); for (const s of sizes) sz[s] = (sz[s] || 0) + r["sz_" + s]; }
       document.getElementById("bsSum").className = "bs-sum";
       document.getElementById("bsSum").innerHTML = kp("Total sale qty", fmt(sold)) + kp("Total stock (balance) qty", fmt(qty), "g") + kp("Stock value", "৳" + fmt(val), "a") + kp("Value at MRP", "৳" + fmt(mrpv)) + kp("Outlets", o.size) + kp("Styles / items", it.size) + kp("Lines", v.length.toLocaleString());
       document.getElementById("bsSizes").innerHTML = sizes.filter(s => sz[s]).map(s => `<span>${safeCell(s)}<em>${fmt(sz[s])}</em></span>`).join("");
@@ -16427,12 +16447,28 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
       fmt: (v, r) => { const x = (t) => String(t).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); return r.codes && r.codes.size > 1 ? `<span class="bc-pop" tabindex="0" data-codes="${x([...r.codes].join("|"))}">${x(v)}</span>` : x(v || "—"); } },
   ];
   const DEF = COLS.filter(c => c.def).map(c => c.k);
-  const S = { sel: new Set(DEF), inStock: false, sizeRow: true };
+  const S = { sel: new Set(DEF), inStock: false, sizeRow: true, view: "outlet" };
   try { const j = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (j) { if (Array.isArray(j.sel)) S.sel = new Set(j.sel.filter(k => COLS.some(c => c.k === k))); S.inStock = !!j.inStock; S.sizeRow = j.sizeRow !== false; } } catch (e) {}
   const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify({ sel: [...S.sel], inStock: S.inStock, sizeRow: S.sizeRow })); } catch (e) {} };
 
-  let grid = null, gridSig = "", built = false, curSizes = [];
+  let grid = null, gridSig = "", built = false, curSizes = [], lastCols = [];
 
+  function codeOf(r) { return String(r.barcode || r.code || r.userBarcode || ""); }
+  function buildCodes(rows) {
+    const codes = new Set(rows.map(codeOf)), sold = new Map(), m = new Map(), ss = new Set(), outletOk = SSF[3] ? (o) => SSF[3].ms.has(o || "(blank)") : () => true;
+    for (const r of (appState.sales || [])) { const c = codeOf(r); if (c && codes.has(c) && outletOk(r.outlet)) sold.set(c, (sold.get(c) || 0) + (+r.qty || 0)); }
+    for (const r of rows) {
+      const c = codeOf(r), size = String(r.size || "STD").toUpperCase(), q = +r.qty || 0, k = c || [r.styleCode, r.item, r.color, size].join("|");
+      let e = m.get(k);
+      if (!e) m.set(k, e = { category: r.category || "", sub: r.midSubCat || "", ss: r.subSubCat || "", style: r.styleCode || "", item: r.item || "", color: r.color || "", size, mrp: +r.mrp || 0,
+        saleQty: sold.get(c) || 0, total: 0, value: 0, codes: new Set(c ? [c] : []), barcode: c || "—", outs: new Set() });
+      e["sz_" + size] = (e["sz_" + size] || 0) + q; e.total += q; e.value += +r.stockVal || 0; e.outs.add(r.outlet); ss.add(size);
+    }
+    const sizes = sortSizes([...ss]), list = [...m.values()];
+    for (const e of list) { for (const z of sizes) if (e["sz_" + z] == null) e["sz_" + z] = 0; e.outlet = e.outs.size; e.mrpValue = e.total * e.mrp; e.sellThrough = e.saleQty + e.total > 0 ? e.saleQty / (e.saleQty + e.total) * 100 : 0; }
+    list.sort((x, y) => x.style.localeCompare(y.style) || x.color.localeCompare(y.color) || sizes.indexOf(x.size) - sizes.indexOf(y.size) || x.barcode.localeCompare(y.barcode));
+    return { list, sizes };
+  }
   function build(rows, sizeRow) {
     // sales are scanned once per search, but only for the styles that matched (fast even with 1M sales rows)
     const styles = new Set(rows.map(r => r.styleCode || ""));
@@ -16501,7 +16537,7 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
 
   function onView(v, sizes) {
     let qty = 0, val = 0, mrpv = 0, sold = 0; const o = new Set(), it = new Set(), sz = {};
-    for (const r of v) { qty += r.total; val += r.value; mrpv += r.total * r.mrp; sold += r.saleQty || 0; o.add(r.outlet); it.add(r.style || r.item); for (const s of sizes) sz[s] = (sz[s] || 0) + r["sz_" + s]; }
+    for (const r of v) { qty += r.total; val += r.value; mrpv += r.total * r.mrp; sold += r.saleQty || 0; if (r.outs) r.outs.forEach(x => o.add(x)); else o.add(r.outlet); it.add(r.style || r.item); for (const s of sizes) sz[s] = (sz[s] || 0) + r["sz_" + s]; }
     for (const r of v) r.sharePct = qty ? r.total / qty * 100 : 0;
     const st = sold + qty > 0 ? sold / (sold + qty) * 100 : 0;
     $("bsSum").innerHTML = kpi("🛒", "Total sale qty", fmt(sold)) + kpi("📦", "Balance qty", fmt(qty), "g") + kpi("💰", "Stock value", "৳" + fmt(val), "a") +
@@ -16578,13 +16614,20 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
     if (!hits.length) { emptyState(q); return; }
     if (S.inStock) hits = hits.filter(r => (+r.qty || 0) > 0);
     $("ssEmpty").hidden = true; $("ssResults").hidden = false;
-    const { list, sizes } = build(hits, S.sizeRow);
-    const cols = colsFor(sizes), sig = cols.map(c => c.k).join("|") + (S.sizeRow ? "r" : "g");
+    const byCode = S.view === "barcode";
+    const { list, sizes } = byCode ? buildCodes(hits) : build(hits, S.sizeRow);
+    let cols = colsFor(sizes);
+    if (byCode) {
+      cols = cols.filter(c => c.k !== "barcode" && c.k !== "outlet" && c.k !== "size" && !c.k.startsWith("sz_"));
+      cols.forEach(c => { delete c.left; delete c.w; delete c.last; });
+      cols.unshift({ k: "barcode", label: "Barcode", fmt: (v) => `<b style="font-family:'JetBrains Mono',monospace">${esc(v)}</b>` }, { k: "size", label: "Size" }, { k: "outlet", label: "Outlets", type: "num", fmt: (v, r) => `<span title="${esc([...r.outs].join(", "))}">${v}</span>` });
+    }
+    const sig = S.view + cols.map(c => c.k).join("|") + (S.sizeRow ? "r" : "g");
     if (!grid || sig !== gridSig) {
       gridSig = sig;
       grid = DataGrid($("bsGrid"), { name: "stock_search", cols, empty: S.inStock ? "No in-stock lines for this search." : "No rows.", onView: (v) => onView(v, curSizes) });
     }
-    curSizes = sizes;   // onView always reads this search's sizes, also when the grid is reused
+    lastCols = cols; curSizes = sizes;   // onView always reads this search's sizes, also when the grid is reused
     grid.setRows(list);
   };
 
@@ -16592,6 +16635,23 @@ window.OUTLET_DIR = [{"n": 1, "name": "Bogura Shop", "addr": "Romena Afaz Sarak,
     const inp = $("barcodeSearchInput"); if (!inp || inp.dataset.ssw) return; inp.dataset.ssw = "1";
     $("bsInStock").onchange = (e) => { S.inStock = e.target.checked; save(); gridSig = ""; renderBarcodeSearch(); };
     $("bsSizeCol").onchange = (e) => { S.sizeRow = e.target.checked; save(); gridSig = ""; renderBarcodeSearch(); };
+    const sw = document.createElement("div"); sw.className = "ss-view"; sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Group results");
+    sw.innerHTML = '<button type="button" data-view="outlet" class="on">Outlet-wise</button><button type="button" data-view="barcode">Barcode-wise</button>';
+    document.querySelector("#tab-barcode .ss-row").append(sw);
+    sw.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; S.view = b.dataset.view; [...sw.children].forEach(x => x.classList.toggle("on", x === b)); gridSig = ""; renderBarcodeSearch(); };
+    const menuBox = document.createElement("div"); menuBox.id = "ssExp"; menuBox.hidden = true; document.body.appendChild(menuBox);
+    menuBox.innerHTML = '<button type="button" data-x="all">All results<small>Every column of the filtered table</small></button><button type="button" data-x="codes">Barcodes only<small>One unique barcode per line</small></button>';
+    document.getElementById("tab-barcode").addEventListener("click", (e) => {
+      const b = e.target.closest(".dg-csv"); if (!b) return; e.stopPropagation();
+      menuBox.hidden = !menuBox.hidden; const r = b.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1;
+      menuBox.style.top = (r.bottom + 6) + "px"; menuBox.style.left = Math.max(8, Math.min(r.left, innerWidth - 260)) + "px";
+    }, true);
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("#ssExp button"); menuBox.hidden = true; if (!b || !grid) return;
+      const v = grid.getView(), q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+      if (b.dataset.x === "codes") downloadCSV(["Barcode", ...new Set(v.flatMap(r => [...r.codes]))].map(q).join("\n"), "barcodes.csv");
+      else { const cols = lastCols; downloadCSV([cols.map(c => q(c.label)).join(","), ...v.map(r => cols.map(c => q(c.k === "barcode" ? [...r.codes].join(" ") : r[c.k])).join(","))].join("\n"), "stock_search_" + S.view + ".csv"); }
+    });
     $("ssClear").onclick = () => { inp.value = ""; renderBarcodeSearch(); inp.focus(); };
     inp.addEventListener("keydown", (e) => { if (e.key === "Escape" && inp.value) { inp.value = ""; renderBarcodeSearch(); } });
     $("ssBody").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) { inp.value = b.dataset.q; renderBarcodeSearch(); inp.focus(); } });
@@ -16843,6 +16903,14 @@ host.addEventListener('load',collapsible);collapsible();
 .ms-o{display:flex;align-items:center;border-radius:8px}.ms-o[hidden],.ms-e[hidden]{display:none}.ms-o:hover{background:#f0fdfa}.ms-o label{flex:1;display:flex;gap:10px;align-items:center;padding:8px;cursor:pointer}
 .ms-o input{width:16px;height:16px;accent-color:#0f766e;flex:none}#msPop .ms-o button{opacity:0;padding:6px 10px}#msPop .ms-o:hover button,#msPop .ms-o button:focus{opacity:1}@media(hover:none){#msPop .ms-o button{opacity:1}}
 .ms-e{padding:14px;text-align:center;color:#64748b}.ms-f{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-top:1px solid #eef2f6;color:#64748b}#msPop .ms-f button{background:#0f766e;color:#fff;border-radius:8px;padding:7px 16px}
+</style>
+<style id="v44">
+.tf-n{display:block;font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tfInsight{margin:12px 0}.tf-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}.tf-top span{margin-left:10px;color:#64748b}
+.tf-top button,.tf-clear,.ss-view button{border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:8px;padding:5px 11px;font-weight:700;font-size:12px;cursor:pointer}.tf-top button.on,.ss-view button.on{background:#0f766e;border-color:#0f766e;color:#fff}.tf-top [data-csv]{margin-left:auto}.tf-clear{margin-top:8px;border-color:#0f766e;color:#0f766e}
+.tf-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px;max-height:170px;overflow:auto}.tf-list button{text-align:left;border:1px solid #e2e8f0;border-radius:10px;padding:7px 10px;background:#fff;color:#0f172a;cursor:pointer;font-size:12px}.tf-list button:hover{border-color:#0f766e}.tf-list b,.tf-list span{display:block}.tf-list span{color:#64748b;font-size:11px}.tf-list i{display:block;height:3px;margin-top:5px;background:#0f766e;border-radius:9px}
+.ss-view{display:inline-flex;gap:4px;align-items:center}
+#ssExp{position:fixed;z-index:2147483001;width:250px;padding:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px #0f172a2e;zoom:var(--unz,1)}#ssExp[hidden]{display:none}#ssExp button{display:block;width:100%;text-align:left;border:0;background:none;color:#0f172a;padding:9px 10px;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer}#ssExp button:hover{background:#f0fdfa}#ssExp small{display:block;font-weight:500;color:#64748b}
 </style>
 <script id="v31-smartfs">
 addEventListener('load',function(){
