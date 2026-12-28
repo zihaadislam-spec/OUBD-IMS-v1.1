@@ -14080,10 +14080,10 @@ body{font-size:12.5px}
 .main-wrap{padding:10px 12px!important;gap:10px!important}.main-wrap>section{margin:0 0 10px!important}
 #filterPanel{border-radius:14px!important;border:1px solid #e5eaf0!important;box-shadow:0 2px 10px #0f172a0a!important}
 #filterPanel .panel-head{padding:8px 14px!important;min-height:0!important}#filterPanel .panel-body{padding:8px 14px 12px!important}#filterPanel .ph-title{font-size:13px!important}
-#filterPanel .filter-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(155px,1fr))!important;gap:8px 10px!important;margin:0!important}
+#filterPanel .filter-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(185px,1fr))!important;gap:10px 12px!important;margin:0!important}
 #filterPanel .control-group{min-width:0!important;gap:3px!important;margin:0!important}
 #filterPanel .control-label{font-size:9.5px!important;letter-spacing:.05em;color:#64748b!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#filterPanel select,#filterPanel .control-group input:not([type=checkbox]):not([type=radio]),#filterPanel .ms-wrap button:first-of-type{height:32px!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;font-size:12px!important;border-radius:9px!important;width:100%}
+#filterPanel select,#filterPanel .control-group input:not([type=checkbox]):not([type=radio]),#filterPanel .ms-btn{height:32px!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;font-size:12px!important;border-radius:9px!important;width:100%}
 #filterPanel .sub-panel-row{gap:6px!important;padding:8px 0 0!important;margin-top:8px!important;align-items:center;flex-wrap:wrap}
 #filterPanel .sub-panel-row>span{font-size:11px!important}
 #filterPanel .switch-pill{padding:4px 10px!important;font-size:11.5px!important;border-radius:99px!important;gap:6px!important;background:#fff;transition:.15s}
@@ -14132,6 +14132,26 @@ body{font-size:12.5px}
 .table-shell.table-shell.table-shell tbody tr:nth-child(even) td{background:#fafbfc!important}
 .table-shell.table-shell.table-shell tbody tr:hover td{background:#f0fdfa!important}
 .table-shell.table-shell.table-shell tbody tr td.freeze-col,.table-shell.table-shell.table-shell thead tr th.freeze-col{border-right:2px solid #e2e8f0!important;color:#0f172a!important}
+</style>
+<style id="v64-dd">
+.ms-btn{display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:0 12px!important;background:#fff!important;border:1px solid #e2e8f0!important;font-weight:600;color:#0f172a;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-btn:hover{border-color:#0f766e!important}.ms-wrap:has(.ms-menu.open) .ms-btn{border-color:#0f766e!important;box-shadow:0 0 0 3px #0f766e26}
+.ms-menu{width:280px!important;min-width:100%!important;max-height:none!important;top:calc(100% + 6px)!important;padding:0!important;border:1px solid #e2e8f0!important;border-radius:14px!important;background:#fff!important;box-shadow:0 18px 44px #0f172a26!important;overflow:hidden;z-index:200!important}
+#msMrp .ms-menu{left:auto!important;right:0!important}
+.ms-search-box{padding:10px 10px 6px!important;border:0!important}.ms-search-box input{width:100%!important;box-sizing:border-box;height:34px!important;padding:0 12px!important;border-radius:9px!important;border:1px solid #e2e8f0!important;background:#f8fafc!important;font-size:12.5px!important;outline:0}.ms-search-box input:focus{border-color:#0f766e!important;background:#fff!important}
+.ms-bulk-bar{display:flex!important;justify-content:space-between!important;align-items:center;padding:2px 12px 8px!important;border:0!important;border-bottom:1px solid #eef2f6!important;background:#fff!important}
+.ms-bulk-bar button{width:auto!important;height:auto!important;border:0!important;background:none!important;padding:4px 2px!important;font-size:12px!important;font-weight:700!important;color:#0f766e!important;cursor:pointer}
+.ms-options{max-height:260px!important;overflow:auto!important;padding:6px 0!important;scrollbar-width:thin}
+.ms-wrap label.ms-opt{white-space:normal;line-height:1.3}
+.ms-wrap label.ms-opt:has(input:checked){background:#f0fdfa;font-weight:700!important}
+</style>
+<style id="v65-col">
+.colbtn{margin-left:6px;width:20px;height:20px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f766e;cursor:pointer;font-size:11px;line-height:1;vertical-align:middle}.colbtn:hover,.colbtn.on{background:#0f766e;border-color:#0f766e;color:#fff}
+#colPop{position:fixed;z-index:1500;width:260px;box-sizing:border-box;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 18px 44px #0f172a2e;padding:12px;font-size:12.5px}
+#colPop b{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:2px 0 6px}#cpName{width:100%;box-sizing:border-box;height:34px;border:1px solid #e2e8f0;border-radius:9px;padding:0 10px;margin-bottom:10px}
+.cp-l{max-height:200px;overflow:auto}.cp-l label{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}.cp-l label:hover{background:#f1f5f9}.cp-l input{width:16px;height:16px;margin:0;accent-color:#0f766e}
+.cp-a,.cp-f{display:flex;justify-content:space-between}.cp-a button{border:0;background:none;color:#0f766e;font-weight:700;cursor:pointer;padding:2px}.cp-f{border-top:1px solid #eef2f6;padding-top:10px;margin-top:8px}
+.cp-f button{border:1px solid #e2e8f0;border-radius:9px;padding:6px 16px;font-weight:700;background:#fff;cursor:pointer}#cpApply{background:#0f766e;border-color:#0f766e;color:#fff}
 </style>
 </head>
 <body>
@@ -14215,6 +14235,7 @@ body{font-size:12.5px}
       <div class="control-group">
         <label class="control-label">Column Grouping Level</label>
         <select id="groupLevel">
+          <option value="mix" selected>Auto (by your selection)</option>
           <option value="cat">Category</option>
           <option value="subcat">Sub Category</option>
           <option value="subsubcat">Sub Subcategory</option>
@@ -14222,22 +14243,22 @@ body{font-size:12.5px}
       </div>
 
       <div class="control-group">
-        <label class="control-label">Category Filter (Multi-Select)</label>
+        <label class="control-label">Category</label>
         <div class="ms-wrap" id="msCat"></div>
       </div>
 
       <div class="control-group">
-        <label class="control-label">Sub Category Filter (Multi-Select)</label>
+        <label class="control-label">Sub Category</label>
         <div class="ms-wrap" id="msSubCat"></div>
       </div>
 
       <div class="control-group">
-        <label class="control-label">Sub Subcategory Filter (Multi-Select)</label>
+        <label class="control-label">Sub Subcategory</label>
         <div class="ms-wrap" id="msSubSubCat"></div>
       </div>
 
       <div class="control-group">
-        <label class="control-label">MRP Filter (Multi-Select)</label>
+        <label class="control-label">MRP</label>
         <div class="ms-wrap" id="msMrp"></div>
       </div>
 
@@ -14263,13 +14284,17 @@ body{font-size:12.5px}
 
     <div class="sub-panel-row">
       <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Intelligence Metrics:</span>
-      <label class="switch-pill"><input type="checkbox" id="optDaySplit" checked /> Day -1 & Day 0 Split</label>
-      <label class="switch-pill"><input type="checkbox" id="opt2dAmt" checked /> Last 2D Net Sales (৳)</label>
-      <label class="switch-pill"><input type="checkbox" id="optDos" checked /> DOS (Days of Supply)</label>
-      <label class="switch-pill"><input type="checkbox" id="opt7dAvg" /> 7-Day Daily Avg Sales</label>
-      <label class="switch-pill"><input type="checkbox" id="optRowTotal" checked /> Grand Total Column</label>
       <label class="switch-pill"><input type="checkbox" id="optLastDay" checked /> Last Day Sales</label>
-      <label class="switch-pill"><input type="checkbox" id="optTotalSale" checked /> Total Sale</label>
+      <label class="switch-pill"><input type="checkbox" id="optTotalSale" checked /> Total Sale Qty</label>
+      <label class="switch-pill"><input type="checkbox" id="optTotalAmt" checked /> Total Sale (৳)</label>
+      <label class="switch-pill"><input type="checkbox" id="optStock" checked /> Current Stock</label>
+      <label class="switch-pill"><input type="checkbox" id="optStockVal" checked /> Stock Value (৳)</label>
+      <label class="switch-pill"><input type="checkbox" id="optDaySplit" /> Day -1 &amp; Day 0 Split</label>
+      <label class="switch-pill"><input type="checkbox" id="opt2dQty" /> Last 2D Sales</label>
+      <label class="switch-pill"><input type="checkbox" id="opt2dAmt" /> Last 2D Net (৳)</label>
+      <label class="switch-pill"><input type="checkbox" id="optDos" /> DOS (Days of Supply)</label>
+      <label class="switch-pill"><input type="checkbox" id="opt7dAvg" /> 7-Day Daily Avg</label>
+      <label class="switch-pill"><input type="checkbox" id="optRowTotal" checked /> Grand Total Column</label>
       <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px">
         <span style="font-size:12px;font-weight:700;color:var(--text-muted)">Sale Date Range:</span>
         <div style="display:flex;gap:6px;align-items:center"><input type="date" id="saleFrom" aria-label="Sale from"><input type="date" id="saleTo" aria-label="Sale to"></div>
@@ -15108,6 +15133,51 @@ body{font-size:12.5px}
   ['ouAll', 'ouNone'].forEach(id => document.getElementById(id).onclick = () => { document.querySelectorAll('#ouList input').forEach(x => x.checked = id === 'ouAll'); ouRead(); });
   document.addEventListener('click', e => { const d = document.getElementById('ouBox'); if (!d.contains(e.target)) d.open = false; });
 
+  // ----- per-column filter and custom column names -----
+  const colSub = new Map();
+  let colNames = {};
+  try { colNames = JSON.parse(localStorage.getItem('oubdColNames') || '{}'); } catch (e) {}
+  const colLabel = c => colNames[c] || c;
+  const esc = v => String(v).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const colKids = col => {
+    const k = new Set(state.catToSub.get(col) || []);
+    if (!k.size) state.subToSubSub.forEach((set, key) => { if (key.split('|')[1] === col) set.forEach(x => k.add(x)); });
+    return Array.from(k).sort();
+  };
+  function colPop(col, at) {
+    document.getElementById('colPop')?.remove();
+    const kids = colKids(col), on = colSub.get(col), p = document.createElement('div');
+    p.id = 'colPop';
+    p.innerHTML = `<b>Column name</b><input type="text" id="cpName" value="${esc(colLabel(col))}">` +
+      (kids.length ? `<b>Show in this column</b><div class="cp-a"><button type="button" data-all="1">Select all</button><button type="button" data-all="">Clear</button></div><div class="cp-l">${kids.map(k => `<label><input type="checkbox" value="${esc(k)}" ${!on || on.has(k) ? 'checked' : ''}><span>${esc(k)}</span></label>`).join('')}</div>` : '') +
+      `<div class="cp-f"><button type="button" id="cpReset">Reset</button><button type="button" id="cpApply">Apply</button></div>`;
+    document.body.appendChild(p);
+    const r = at.getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(r.left - 100, window.innerWidth - 268)) + 'px';
+    p.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - p.offsetHeight - 8)) + 'px';
+    const boxes = () => Array.from(p.querySelectorAll('input[type=checkbox]'));
+    const done = () => { try { localStorage.setItem('oubdColNames', JSON.stringify(colNames)); } catch (e) {} p.remove(); renderMatrix(); };
+    const apply = () => {
+      const name = p.querySelector('#cpName').value.trim();
+      if (name && name !== col) colNames[col] = name; else delete colNames[col];
+      const picked = boxes().filter(c => c.checked).map(c => c.value);
+      if (picked.length === kids.length) colSub.delete(col); else colSub.set(col, new Set(picked));
+      done();
+    };
+    p.addEventListener('click', e => {
+      e.stopPropagation();
+      if (e.target.dataset.all !== undefined) boxes().forEach(c => c.checked = !!e.target.dataset.all);
+      else if (e.target.id === 'cpApply') apply();
+      else if (e.target.id === 'cpReset') { delete colNames[col]; colSub.delete(col); done(); }
+    });
+    p.querySelector('#cpName').addEventListener('keydown', e => { if (e.key === 'Enter') apply(); });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-colpop]');
+    if (b) colPop(b.dataset.colpop, b);
+    else if (!e.target.closest('#colPop')) document.getElementById('colPop')?.remove();
+  });
+
   function renderMatrix() {
     ouPaint();
     const scrollBox = document.getElementById('tableScroll');
@@ -15130,8 +15200,31 @@ body{font-size:12.5px}
     const optRowTotal = document.getElementById('optRowTotal').checked;
     const outletQuery = document.getElementById('outletSearch').value.trim().toLowerCase();
 
+    // Auto: each branch is broken down only as deep as you ticked in it
+    const mixKey = (cat, sub, subsub) => {
+      const { selectedCats: C, selectedSubCats: S, selectedSubSubCats: SS, subToSubSub } = state;
+      if (C.size && !C.has(cat)) return null;
+      const deep = sc => Array.from(subToSubSub.get(`${cat}|${sc}`) || []).filter(x => SS.has(x));
+      const subs = Array.from(state.catToSub.get(cat) || []).filter(sc => S.size ? S.has(sc) : deep(sc).length > 0);
+      if (!subs.length) return cat;
+      if (!subs.includes(sub)) return null;
+      const inner = deep(sub);
+      if (!inner.length) return sub;
+      return inner.includes(subsub) ? subsub : null;
+    };
+
     let activeCols = [];
-    if (level === 'cat') {
+    if (level === 'mix') {
+      const order = new Map();
+      state.subToSubSub.forEach((set, key) => {
+        const [c, sc] = key.split('|');
+        set.forEach(x => {
+          const col = mixKey(c, sc, x);
+          if (col !== null && !order.has(col)) order.set(col, `${c}|${col === c ? '' : sc}|${col === x ? x : ''}`);
+        });
+      });
+      activeCols = Array.from(order.keys()).sort((a, b) => order.get(a).localeCompare(order.get(b)));
+    } else if (level === 'cat') {
       activeCols = state.selectedCats.size > 0 ? Array.from(state.selectedCats) : Array.from(state.cats);
     } else if (level === 'subcat') {
       if (state.selectedSubCats.size > 0) {
@@ -15157,7 +15250,7 @@ body{font-size:12.5px}
         activeCols = Array.from(s);
       }
     }
-    activeCols.sort((a, b) => a.localeCompare(b));
+    if (level !== 'mix') activeCols.sort((a, b) => a.localeCompare(b));
 
     // Render Active Chips
     const chipsBox = document.getElementById('chipsContainer');
@@ -15165,9 +15258,10 @@ body{font-size:12.5px}
     activeCols.slice(0, 22).forEach(col => {
       const chip = document.createElement('span');
       chip.className = 'chip';
-      chip.innerHTML = `${col} <button type="button" title="Remove column">×</button>`;
+      chip.innerHTML = `${esc(colLabel(col))} <button type="button" title="Remove column">×</button>`;
       chip.querySelector('button').addEventListener('click', () => {
-        if (level === 'cat') state.selectedCats.delete(col);
+        if (level === 'mix') [state.selectedSubSubCats, state.selectedSubCats, state.selectedCats].some(set => set.delete(col));
+        else if (level === 'cat') state.selectedCats.delete(col);
         else if (level === 'subcat') state.selectedSubCats.delete(col);
         else state.selectedSubSubCats.delete(col);
         refreshMultiSelects();
@@ -15197,6 +15291,10 @@ body{font-size:12.5px}
 
     const passesFilter = (cat, sub, subsub, mrp) => {
       if (selectedMrps.size > 0 && !selectedMrps.has(mrp)) return false;
+      if (level === 'mix' && mixKey(cat, sub, subsub) === null) return false;
+      const col = getDimKey(cat, sub, subsub), only = colSub.get(col);
+      if (only && !only.has(col === cat ? sub : subsub)) return false;
+      if (level === 'mix') return true;
       if (state.selectedCats.size > 0 && !state.selectedCats.has(cat)) return false;
       if (state.selectedSubCats.size > 0 && !state.selectedSubCats.has(sub)) return false;
       if (state.selectedSubSubCats.size > 0 && !state.selectedSubSubCats.has(subsub)) return false;
@@ -15204,6 +15302,7 @@ body{font-size:12.5px}
     };
 
     const getDimKey = (cat, sub, subsub) => {
+      if (level === 'mix') return mixKey(cat, sub, subsub);
       if (level === 'cat') return cat;
       if (level === 'subcat') return sub;
       return subsub;
@@ -15269,14 +15368,16 @@ body{font-size:12.5px}
       subCols.push({ key: 'd1Qty', label: `${fmtShortDate(prevDate)} Qty` });
       subCols.push({ key: 'd0Qty', label: `${fmtShortDate(refDate)} Qty` });
     }
-    subCols.push({ key: 's2dQty', label: 'Last 2D Sales' });
+    if (document.getElementById('opt2dQty').checked) subCols.push({ key: 's2dQty', label: 'Last 2D Sales' });
     if (opt2dAmt) subCols.push({ key: 's2dAmt', label: 'Last 2D Net (৳)' });
     if (opt7dAvg) subCols.push({ key: 'avg7d', label: '7D Daily Avg' });
     if (document.getElementById('optLastDay').checked) subCols.push({ key: 'lQty', label: `Last Day${lastDay ? ' (' + fmtShortDate(lastDay) + ')' : ''}` });
-    if (document.getElementById('optTotalSale').checked) subCols.push({ key: 'tQty', label: 'Total Sale Qty' }, { key: 'tAmt', label: 'Total Sale (৳)' });
-    subCols.push({ key: 'stockQty', label: 'Current Stock' });
-    subCols.push({ key: 'stockVal', label: 'Stock Value (৳)' });
+    if (document.getElementById('optTotalSale').checked) subCols.push({ key: 'tQty', label: 'Total Sale Qty' });
+    if (document.getElementById('optTotalAmt').checked) subCols.push({ key: 'tAmt', label: 'Total Sale (৳)' });
+    if (document.getElementById('optStock').checked) subCols.push({ key: 'stockQty', label: 'Current Stock' });
+    if (document.getElementById('optStockVal').checked) subCols.push({ key: 'stockVal', label: 'Stock Value (৳)' });
     if (optDos) subCols.push({ key: 'dos', label: 'DOS (Days)' });
+    if (!subCols.length) subCols.push({ key: 'stockQty', label: 'Current Stock' });
 
     const colTotals = {};
     activeCols.forEach(c => {
@@ -15347,7 +15448,7 @@ body{font-size:12.5px}
     let html = `<table><thead><tr><th rowspan="2" class="freeze-col">Outlet Name</th>`;
     activeCols.forEach((col, i) => {
       const cls = i % 2 === 0 ? 'hdr-teal' : 'hdr-indigo';
-      html += `<th colspan="${subCols.length}" class="${cls}">${col}</th>`;
+      html += `<th colspan="${subCols.length}" class="${cls}">${esc(colLabel(col))} <button type="button" class="colbtn${colSub.has(col) ? ' on' : ''}" data-colpop="${esc(col)}" title="Filter or rename column">▾</button></th>`;
     });
     if (optRowTotal) {
       html += `<th colspan="${subCols.length}" class="hdr-slate">GRAND TOTAL (Selected)</th>`;
@@ -15473,7 +15574,7 @@ body{font-size:12.5px}
     renderMatrix();
   });
 
-  ['groupLevel', 'refDate', 'valBasis', 'optDaySplit', 'opt2dAmt', 'optDos', 'opt7dAvg', 'optRowTotal', 'optLastDay', 'optTotalSale', 'saleFrom', 'saleTo'].forEach(id => {
+  ['groupLevel', 'refDate', 'valBasis', 'optDaySplit', 'opt2dAmt', 'optDos', 'opt7dAvg', 'optRowTotal', 'optLastDay', 'optTotalSale', 'optTotalAmt', 'optStock', 'optStockVal', 'opt2dQty', 'saleFrom', 'saleTo'].forEach(id => {
     document.getElementById(id).addEventListener('change', renderMatrix);
   });
   document.getElementById('outletSearch').addEventListener('input', renderMatrix);
@@ -15532,7 +15633,7 @@ body{font-size:12.5px}
       activeCols.forEach((c, i) => {
         ws.mergeCells(1, col, 1, col + subCols.length - 1);
         const cell = ws.getCell(1, col);
-        cell.value = c;
+        cell.value = c === '__TOTAL__' ? 'GRAND TOTAL' : colLabel(c);
         cell.fill = fill(i % 2 === 0 ? HDR_TEAL : HDR_INDIGO);
         cell.font = { color: { argb: WHITE }, bold: true, size: 11 };
         cell.alignment = centerMid;
