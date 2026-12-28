@@ -5436,12 +5436,20 @@ function tfDateBar() {
 function tfDraw() {
   const v = tfD(tfView0), month = o => {
     const f = new Date(Date.UTC(v.getUTCFullYear(), v.getUTCMonth() + o, 1)), y = f.getUTCFullYear(), m = f.getUTCMonth(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    let h = `<div class="tf-m"><b>${f.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</b><div>${["Sa", "Su", "Mo", "Tu", "We", "Th", "Fr"].map(d => `<em>${d}</em>`).join("")}${"<span></span>".repeat((f.getUTCDay() + 1) % 7)}`;
+    const years = appState.transfer.reduce((a, r) => { const n = +String(r.date || "").slice(0, 4); return n > 2000 ? [Math.min(a[0], n), Math.max(a[1], n)] : a; }, [y, y]);
+    let yo = ""; for (let n = years[0]; n <= years[1]; n++) yo += `<option ${n === y ? "selected" : ""}>${n}</option>`;
+    const mo = Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === m ? "selected" : ""}>${new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}</option>`).join("");
+    let h = `<div class="tf-m"><div class="tf-jump"><select data-jm="${o}" aria-label="Month">${mo}</select><select data-jy="${o}" aria-label="Year">${yo}</select></div><div class="tf-g">${["Sa", "Su", "Mo", "Tu", "We", "Th", "Fr"].map(d => `<em>${d}</em>`).join("")}${"<span></span>".repeat((f.getUTCDay() + 1) % 7)}`;
     for (let i = 1; i <= days; i++) { const d = tfIso(new Date(Date.UTC(y, m, i))), edge = tfStart ? d === tfStart : d === tfA || d === tfB, mid = !tfStart && tfA && d > tfA && d < tfB; h += `<button type="button" data-day="${d}" class="${edge ? "edge" : mid ? "mid" : ""}">${i}</button>`; }
-    return h + "</div></div>";
+    return h + `</div><button type="button" class="tf-whole" data-whole="${tfIso(f)}">Select whole month</button></div>`;
   };
   tfCal.innerHTML = `<div class="tf-ch"><button type="button" data-nav="-1" aria-label="Previous month">‹</button><span>${tfStart ? "Now pick the end date" : "Pick the start date"}</span><button type="button" data-nav="1" aria-label="Next month">›</button></div><div class="tf-ms">${month(0)}${month(1)}</div>`;
 }
+document.addEventListener("change", e => {
+  const d = e.target.dataset || {}; if (d.jm === undefined && d.jy === undefined) return;
+  const o = +(d.jm ?? d.jy), box = e.target.parentNode, y = +box.querySelector("[data-jy]").value, m = +box.querySelector("[data-jm]").value;
+  tfView0 = tfIso(new Date(Date.UTC(y, m - o, 1))); tfDraw();
+});
 function tfApply(pre, a, b) { tfPre = pre; tfA = a; tfB = b; renderTransferTracker(); }
 document.addEventListener("click", e => {
   const t = e.target, b = t.closest && t.closest("#tfDate button, #tfCal button");
@@ -5454,6 +5462,7 @@ document.addEventListener("click", e => {
     const r = b.getBoundingClientRect(), w = tfCal.getBoundingClientRect().width;
     tfCal.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; tfCal.style.top = Math.max(8, Math.min(r.bottom + 8, innerHeight - tfCal.getBoundingClientRect().height - 8)) + "px";
   } else if (d.nav) { const x = tfD(tfView0); tfView0 = tfIso(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + +d.nav, 1))); tfDraw(); }
+  else if (d.whole) { const x = tfD(d.whole); tfStart = ""; tfCal.hidden = true; tfApply("custom", d.whole, tfIso(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)))); }
   else if (d.day) { if (!tfStart) { tfStart = d.day; tfDraw(); } else { const p = [tfStart, d.day].sort(); tfStart = ""; tfCal.hidden = true; tfApply("custom", p[0], p[1]); } }
   else { if (tfCal) tfCal.hidden = true; if (d.reset !== undefined) { tfPick = null; const q = document.getElementById("transferSearchInput"); if (q) q.value = ""; if (tfGrid) tfGrid.clear(); tfApply("all", "", ""); } else tfApply(d.pre, ...tfRange(d.pre)); }
   e.stopPropagation();
@@ -16981,6 +16990,11 @@ host.addEventListener('load',collapsible);collapsible();
 .tf-stats{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:11px;color:#64748b}.tf-stats button{margin-left:auto;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:99px;padding:4px 11px;font-size:11px;font-weight:700;cursor:pointer}
 .tf-bar .tf-clear,.tf-bar .tf-list{flex:1 0 100%;margin:0}.tf-bar .tf-clear{flex:none}
 </style>
+<style id="v47-cal">
+.tf-m>div.tf-g{display:grid;grid-template-columns:repeat(7,32px);row-gap:2px}.tf-m>div.tf-jump{display:flex;justify-content:center;gap:6px;margin-bottom:8px}
+.tf-jump select{border:1px solid #e0e7ff;background:#f1f5ff;color:#3730a3;border-radius:99px;padding:4px 10px;font-weight:700;font-size:12px;cursor:pointer}
+.tf-m button.tf-whole{display:block;margin:8px auto 0;height:28px;padding:0 14px;border-radius:99px;background:#ede9fe;color:#6d28d9;font-weight:700;font-size:11px}
+</style>
 <script id="v31-smartfs">
 addEventListener('load',function(){
 var b=document.createElement('button');b.type='button';b.id='smartFs';b.textContent='Full screen';document.body.appendChild(b);
@@ -17121,6 +17135,52 @@ function align(){try{var box=document.getElementById('cmpBox'),d=host.contentDoc
  var r=t.parentElement.parentElement.getBoundingClientRect(),W=d.documentElement.clientWidth;if(!r.width)return;
  box.style.marginLeft=Math.max(0,r.left)+'px';box.style.marginRight=Math.max(0,W-r.right)+'px'}catch(e){}}
 if(host){new ResizeObserver(function(){align()}).observe(host);setTimeout(align,600)}
+});
+</script>
+<script id="v48-datepicker">
+/* one smart calendar for every date field, in the main page and inside every module frame */
+addEventListener('load',function(){
+var CSS='input[type=date]{border-radius:99px!important;cursor:pointer}#sdp{position:absolute;z-index:2147483600;box-sizing:border-box;width:390px;max-width:calc(100vw - 16px);background:#fff;color:#0f172a;border:1px solid #e0e7ff;border-radius:18px;padding:12px;box-shadow:0 22px 50px #312e8140;font:600 12px Inter,system-ui,sans-serif;zoom:var(--unz,1)}#sdp *{box-sizing:border-box;font-family:inherit}'
++'#sdp button{border:0;background:none;color:inherit;cursor:pointer;font-weight:700;border-radius:10px;font-size:12px}#sdp button:hover{background:#e0e7ff}#sdp .p{display:flex;flex-wrap:wrap;gap:3px;background:#f1f5ff;border-radius:16px;padding:4px}#sdp .p button{padding:5px 10px;border-radius:99px}'
++'#sdp .h{display:flex;justify-content:center;align-items:center;gap:6px;margin:10px 0 6px}#sdp select{border:1px solid #e0e7ff;background:#f1f5ff;color:#3730a3;border-radius:99px;padding:4px 8px;font-weight:700;font-size:12px}#sdp .h button{width:28px;height:28px;font-size:18px;color:#4f46e5}'
++'#sdp .g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;text-align:center}#sdp em{font-style:normal;font-size:10px;color:#94a3b8}#sdp .g button{height:30px}#sdp .g button.mid{background:#ede9fe;border-radius:0}#sdp .g button.on{background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff}'
++'#sdp .f{display:flex;justify-content:space-between;align-items:center;margin-top:8px;color:#6d28d9}#sdp .f button{background:#ede9fe;color:#6d28d9;padding:6px 12px;border-radius:99px}';
+var cur=null,SEL='input[type=date]';
+function iso(d){return d.toISOString().slice(0,10)}
+function utc(y,m,d){return new Date(Date.UTC(y,m,d))}
+function latest(){var m='';try{(appState.sales||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(/^\d{4}-/.test(d)&&d>m)m=d})}catch(e){}return m||iso(new Date())}
+function shut(){if(cur){cur.pop.remove();cur=null}}
+function put(doc,i,v){var el=doc.querySelectorAll(SEL)[i];if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));var again=doc.querySelectorAll(SEL)[i];(again||el).dispatchEvent(new Event('change',{bubbles:true}))}
+function apply(a,b){var c=cur;shut();if(c.pair){put(c.doc,c.i[0],a);put(c.doc,c.i[1],b)}else put(c.doc,c.i[0],a)}
+function draw(){var c=cur,y=c.y,m=c.m,o='',i,yr=+latest().slice(0,4);
+ var presets=c.pair?[['7','7 days'],['30','30 days'],['tm','This month'],['lm','Last month'],['ty','This year'],['x','Clear']]:[['now','Latest data date'],['x','Clear']];
+ o='<div class="p">'+presets.map(function(p){return'<button type="button" data-p="'+p[0]+'">'+p[1]+'</button>'}).join('')+'</div><div class="h"><button type="button" data-n="-1" aria-label="Previous month">‹</button><select data-m aria-label="Month">';
+ for(i=0;i<12;i++)o+='<option value="'+i+'"'+(i===m?' selected':'')+'>'+utc(2000,i,1).toLocaleDateString('en-GB',{month:'long',timeZone:'UTC'})+'</option>';
+ o+='</select><select data-y aria-label="Year">';for(i=Math.min(y,yr-6);i<=Math.max(y,yr+1);i++)o+='<option'+(i===y?' selected':'')+'>'+i+'</option>';
+ o+='</select><button type="button" data-n="1" aria-label="Next month">›</button></div><div class="g">'+['Sa','Su','Mo','Tu','We','Th','Fr'].map(function(d){return'<em>'+d+'</em>'}).join('')+'<span></span>'.repeat((utc(y,m,1).getUTCDay()+1)%7);
+ var days=utc(y,m+1,0).getUTCDate();
+ for(i=1;i<=days;i++){var d=iso(utc(y,m,i)),on=c.start?d===c.start:d===c.a||d===c.b,mid=!c.start&&c.pair&&c.a&&d>c.a&&d<c.b;o+='<button type="button" data-d="'+d+'" class="'+(on?'on':mid?'mid':'')+'">'+i+'</button>'}
+ o+='</div><div class="f"><span>'+(!c.pair?'Pick a date':c.start?'Now pick the end date':'Pick the start date')+'</span>'+(c.pair?'<button type="button" data-p="whole">Whole month</button>':'')+'</div>';c.pop.innerHTML=o}
+function open(input){var doc=input.ownerDocument,all=[].slice.call(doc.querySelectorAll(SEL)),pair=null,p=input.parentElement;
+ for(var k=0;p&&k<4;k++,p=p.parentElement){var f=p.querySelectorAll(SEL);if(f.length===2){pair=[].slice.call(f);break}if(f.length>2)break}
+ shut();var els=pair||[input],a=els[0].value,b=pair?els[1].value:a,x=new Date((input.value||b||latest())+'T00:00:00Z'),pop=doc.createElement('div');pop.id='sdp';
+ cur={doc:doc,pop:pop,pair:!!pair,i:els.map(function(e){return all.indexOf(e)}),a:a,b:b,start:'',y:x.getUTCFullYear(),m:x.getUTCMonth()};
+ doc.body.appendChild(pop);draw();
+ var w=doc.defaultView,r=input.getBoundingClientRect(),box=pop.getBoundingClientRect(),W=doc.documentElement.clientWidth,top=r.bottom+6;
+ if(top+box.height>w.innerHeight&&r.top>box.height+6)top=r.top-box.height-6;
+ pop.style.top=(top+w.scrollY)+'px';pop.style.left=(Math.max(8,Math.min(r.left,(doc===document?innerWidth:W)-box.width-8))+w.scrollX)+'px';
+ pop.addEventListener('click',function(e){e.stopPropagation();var t=e.target.closest('button');if(!t)return;var s=t.dataset,c=cur;
+  if(s.n){var v=utc(c.y,c.m+ +s.n,1);c.y=v.getUTCFullYear();c.m=v.getUTCMonth();draw()}
+  else if(s.d){if(!c.pair)apply(s.d);else if(!c.start){c.start=s.d;draw()}else{var two=[c.start,s.d].sort();apply(two[0],two[1])}}
+  else{var end=latest(),E=new Date(end+'T00:00:00Z'),Y=E.getUTCFullYear(),M=E.getUTCMonth(),back=function(n){return iso(new Date(E-(n-1)*864e5))};
+   var q={'7':[back(7),end],'30':[back(30),end],tm:[end.slice(0,8)+'01',end],lm:[iso(utc(Y,M-1,1)),iso(utc(Y,M,0))],ty:[Y+'-01-01',end],x:['',''],now:[end,end],whole:[iso(utc(c.y,c.m,1)),iso(utc(c.y,c.m+1,0))]}[s.p];apply(q[0],q[1])}});
+ pop.addEventListener('change',function(e){if(e.target.hasAttribute('data-m'))cur.m=+e.target.value;else cur.y=+e.target.value;draw()})}
+function attach(doc){try{if(!doc||!doc.body||doc._sdp)return;doc._sdp=1;var st=doc.createElement('style');st.textContent=CSS;doc.head.appendChild(st);
+ doc.addEventListener('click',function(e){var t=e.target;if(t.matches&&t.matches(SEL)&&!t.disabled&&!t.readOnly){e.preventDefault();e.stopPropagation();open(t)}else if(cur&&t.isConnected&&!cur.pop.contains(t))shut()},true);
+ doc.addEventListener('keydown',function(e){if(e.key==='Escape')shut()});
+ var watch=function(){[].forEach.call(doc.querySelectorAll('iframe'),function(f){if(f._sdpw)return;f._sdpw=1;f.addEventListener('load',function(){attach(f.contentDocument)});attach(f.contentDocument)})};
+ watch();new doc.defaultView.MutationObserver(watch).observe(doc.body,{childList:true,subtree:true})}catch(e){}}
+attach(document);
 });
 </script>
 </body>
