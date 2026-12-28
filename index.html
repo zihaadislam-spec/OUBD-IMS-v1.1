@@ -10475,7 +10475,7 @@ By Sold Qty
     // ===== Filtered Sales Breakdown: column filters, sorting, pagination =====
     const COLS = [
       { key: 'date', label: 'Date' }, { key: 'month', label: 'Month' }, { key: 'store', label: 'Outlet' }, { key: 'code', label: 'Invoice' },
-      { key: 'category', label: 'Category' }, { key: 'subcategory', label: 'Sub Category' }, { key: 'subsubcategory', label: 'Sub Subcategory' }, { key: 'styleCode', label: 'Style Code' }, { key: 'item', label: 'Item Name' },
+      { key: 'category', label: 'Category' }, { key: 'subcategory', label: 'Sub Category' }, { key: 'subsubcategory', label: 'Sub Subcategory' }, { key: 'styleCode', label: 'Style Code' }, { key: 'barcode', label: 'Barcode' }, { key: 'item', label: 'Item Name' },
       { key: 'mrp', label: 'MRP', num: true }, { key: 'subTotal', label: 'Sub Total', num: true }, { key: 'qty', label: 'Qty', num: true },
       { key: 'disc', label: 'Discount', num: true }, { key: 'rtn', label: 'Return', num: true }, { key: 'netAmt', label: 'Net Sales', num: true },
     ];
@@ -10486,9 +10486,9 @@ By Sold Qty
     const DIMS = COLS.filter(c => !c.num).map(c => c.key);
     COLS.push({ key: 'asp', label: 'Avg Price', num: true }, { key: 'discPct', label: 'Disc %', num: true }, { key: 'share', label: 'Share %', num: true }, { key: 'ratio', label: 'Size Ratio' });
     const MEAS = ['perDay', 'dos', 'mrp', 'stock', 'stockVal', 'stockCost', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt', 'asp', 'discPct', 'share', 'ratio'];
-    const pick = { dims: ['category'], meas: ['qty', 'stock', 'perDay', 'dos', 'stockVal', 'netAmt', 'share'], hidden: new Set() };
+    const pick = { dims: ['category', 'barcode', 'item'], meas: ['qty', 'stock', 'perDay', 'dos', 'stockVal', 'netAmt', 'share'], hidden: new Set() };
     const COL = Object.fromEntries(COLS.map(c => [c.key, c]));
-    const RAW_VIEW = ['date','month','store','code','category','subcategory','subsubcategory','styleCode','item','vendor','colour','size','mrp','subTotal','qty','disc','rtn','netAmt'];
+    const RAW_VIEW = ['date','month','store','code','category','subcategory','subsubcategory','styleCode','barcode','item','vendor','colour','size','mrp','subTotal','qty','disc','rtn','netAmt'];
     const SUM_VIEW = ['category', 'subcategory', 'subsubcategory', 'styleCode', 'item', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt'];
     // When a Month column-filter is active, Item Summary collapses to: Month name + month totals
     const MONTH_VIEW = ['month', 'qty', 'subTotal', 'disc', 'rtn', 'netAmt'];
@@ -10546,7 +10546,7 @@ By Sold Qty
         rows = rows.filter(r => {
           for (let i = 0; i < act.length; i++) if (!act[i][1].has(String(r[act[i][0]]))) return false;
           if (!term) return true;
-          return r.item.toLowerCase().includes(term) || (r.styleCode || '').toLowerCase().includes(term) || r.category.toLowerCase().includes(term) || r.subcategory.toLowerCase().includes(term) ||
+          return String(r.barcode || '').toLowerCase().includes(term) || r.item.toLowerCase().includes(term) || (r.styleCode || '').toLowerCase().includes(term) || r.category.toLowerCase().includes(term) || r.subcategory.toLowerCase().includes(term) ||
             r.subsubcategory.toLowerCase().includes(term) || r.store.toLowerCase().includes(term) || r.code.toLowerCase().includes(term) || r.date.includes(term);
         });
       }
@@ -10575,7 +10575,7 @@ By Sold Qty
         // Current stock is joined to the sales groups by NORMALISED text (trim, collapse spaces, ignore case) - sales and stock
         // reports often spell the same item / colour slightly differently. If the names still do not meet, the style code is used.
         const NORM = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
-        const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), fd = pick.dims.filter(k => ['store', 'colour', 'size', 'vendor'].includes(k)), sm = new Map(), sm2 = new Map();
+        const sd = pick.dims.filter(k => !['date', 'month', 'year', 'code'].includes(k)), fd = pick.dims.filter(k => ['store', 'colour', 'size', 'vendor', 'barcode'].includes(k)), sm = new Map(), sm2 = new Map();
         const fl = Object.entries(state.colFilters).filter(([k, v]) => v.size && !['date', 'month', 'year', 'code', 'mrp'].includes(k)).map(([k, v]) => [k, new Set([...v].map(NORM))]);
         const mf = state.colFilters.mrp && state.colFilters.mrp.size ? new Set([...state.colFilters.mrp].map(NORM)) : null;
         const add = (m, key, r) => { const x = m.get(key) || [0, 0, 0]; x[0] += r.qty; x[1] += r.qty * r.mrp; x[2] += r.qty * r.cpu; m.set(key, x); };
