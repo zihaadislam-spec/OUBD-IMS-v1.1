@@ -10684,31 +10684,49 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
         <div class="overflow-auto"><table class="sm-t2"><thead><tr><th>Size</th><th>Sold</th><th>Sold %</th><th>Sold ratio</th><th>Sold <span style="color:#6366f1">■</span> vs Stock <span style="color:#10b981">■</span></th><th>Stock ratio</th><th>Stock %</th><th>Stock</th><th>Sell-through</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
     // ---- Outlet-wise sales report ----
-    const OR = { p: '7d', from: '', to: '', months: new Set(), cat: '', v: 'netAmt', outlet: '', data: null };
+    const OR = { p: '7d', from: '', to: '', months: new Set(), cat: '', v: 'netAmt', sel: new Set(), fc: new Set(), q: {}, data: null };
     function outletReport() {
       let el = document.getElementById('outletRpt');
       if (!el) {
         el = document.createElement('section'); el.id = 'outletRpt'; el.dataset.view = 'over'; el.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3';
         document.querySelector('main').appendChild(el);
         const st = document.createElement('style');
-        st.textContent = '#outletRpt .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#outletRpt button,#outletRpt select,#outletRpt input{border:1px solid #e2e8f0;border-radius:9px;padding:6px 11px;font-size:12px;background:#fff;font-weight:600}#outletRpt button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}#outletRpt .k{flex:1 1 150px;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;font-size:11px;color:#64748b}#outletRpt .k b{display:block;font-size:18px;color:#0f172a}#outletRpt .bar{display:grid;grid-template-columns:minmax(110px,190px) 1fr 110px 70px;gap:10px;align-items:center;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px}#outletRpt .bar:hover,#outletRpt .bar.on{background:#eef2ff}#outletRpt .bar i{display:block;height:14px;border-radius:99px;background:linear-gradient(90deg,#818cf8,#4f46e5)}#outletRpt .tr{display:flex;gap:3px;align-items:flex-end;height:150px;overflow-x:auto}#outletRpt .tr div{flex:1;min-width:14px;text-align:center;font-size:9px;color:#64748b}#outletRpt .tr i{display:block;background:#10b981;border-radius:4px 4px 0 0}#outletRpt .mx{overflow:auto;max-height:420px}#outletRpt table{border-collapse:separate;border-spacing:0;font-size:11px;width:100%}#outletRpt th,#outletRpt td{padding:6px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #f1f5f9}#outletRpt th{position:sticky;top:0;background:#f8fafc}#outletRpt th:first-child,#outletRpt td:first-child{position:sticky;left:0;text-align:left;background:#fff;font-weight:700}#outletRpt th:first-child{z-index:2}';
+        st.textContent = '#outletRpt .seg{display:inline-flex;gap:2px;background:#f1f5f9;border-radius:12px;padding:3px}#outletRpt .seg button{border:0;background:transparent}#outletRpt .seg button.on{background:#4f46e5}#outletRpt details{position:relative}#outletRpt summary{list-style:none;display:flex;gap:8px;align-items:center;cursor:pointer;border:1px solid #e2e8f0;border-radius:11px;padding:6px 12px;font-size:12px;font-weight:700;background:#fff}#outletRpt details[open] summary{border-color:#4f46e5;box-shadow:0 0 0 3px #4f46e526}#outletRpt summary em{font-style:normal;background:#eef2ff;color:#4338ca;border-radius:99px;padding:1px 8px;font-size:11px}#outletRpt .ob .ob-all{font-weight:800;border-bottom:1px solid #eef2f6;border-radius:0;margin-top:6px}#outletRpt .lg{display:flex;flex-wrap:wrap;gap:6px}#outletRpt .lg span{display:inline-flex;gap:6px;align-items:center;border:1px solid #e2e8f0;border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer}#outletRpt .lg b{width:10px;height:10px;border-radius:3px}#outletRpt .gr{display:flex;gap:14px;align-items:flex-end;overflow-x:auto;padding-bottom:4px}#outletRpt .g{flex:1 0 auto;text-align:center;font-size:9px;color:#64748b}#outletRpt .sd{display:flex;gap:3px;align-items:flex-end;justify-content:center;height:175px}#outletRpt .st{display:flex;flex-direction:column-reverse;justify-content:flex-start;height:165px;min-width:34px}#outletRpt .st em{order:99}#outletRpt .st .b i{width:100%}#outletRpt .sd .b i{width:18px;border-radius:4px 4px 0 0;margin:0 auto}#outletRpt .g i{display:block}#outletRpt .g em{display:block;font-style:normal;font-weight:700;font-size:9px;color:#0f172a}#outletRpt .sd em{writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto 3px}#outletRpt .ob{position:absolute;z-index:30;top:calc(100% + 6px);left:0;width:260px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px;box-shadow:0 18px 40px #0f172a2e}#outletRpt .ob input[type=search]{width:100%;box-sizing:border-box}#outletRpt .ob-a{display:flex;justify-content:space-between;margin:8px 0}#outletRpt .ob-l{max-height:250px;overflow:auto}#outletRpt .ob label{display:flex;gap:9px;align-items:center;padding:7px 8px;border-radius:8px;font-size:12px;cursor:pointer}#outletRpt .ob label:hover{background:#eef2ff}#outletRpt .ob label[hidden]{display:none}#outletRpt .ob input[type=checkbox]{accent-color:#4f46e5;width:15px;height:15px;padding:0}#outletRpt .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#outletRpt button,#outletRpt select,#outletRpt input{border:1px solid #e2e8f0;border-radius:9px;padding:6px 11px;font-size:12px;background:#fff;font-weight:600}#outletRpt button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}#outletRpt .k{flex:1 1 150px;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;font-size:11px;color:#64748b}#outletRpt .k b{display:block;font-size:18px;color:#0f172a}#outletRpt .bar{display:grid;grid-template-columns:minmax(110px,190px) 1fr 110px 70px;gap:10px;align-items:center;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px}#outletRpt .bar:hover,#outletRpt .bar.on{background:#eef2ff}#outletRpt .bar i{display:block;height:14px;border-radius:99px;background:linear-gradient(90deg,#818cf8,#4f46e5)}#outletRpt .tr{display:flex;gap:3px;align-items:flex-end;height:150px;overflow-x:auto}#outletRpt .tr em{display:block;font-style:normal;font-weight:700;font-size:9px;color:#0f172a;white-space:nowrap}#outletRpt .tr div{flex:1;min-width:30px;text-align:center;font-size:9px;color:#64748b}#outletRpt .tr i{display:block;background:#10b981;border-radius:4px 4px 0 0}#outletRpt .mx{overflow:auto;max-height:420px}#outletRpt table{border-collapse:separate;border-spacing:0;font-size:11px;width:100%}#outletRpt th,#outletRpt td{padding:6px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #f1f5f9}#outletRpt th{position:sticky;top:0;background:#f8fafc}#outletRpt th:first-child,#outletRpt td:first-child{position:sticky;left:0;text-align:left;background:#fff;font-weight:700}#outletRpt th:first-child{z-index:2}';
         document.head.appendChild(st);
+        const shut = () => el.querySelectorAll('details[data-ob]').forEach(b => b.open = false);
+        const pick = k => k === 'ol' ? [OR.sel, OR.stores] : [OR.fc, OR.cats];
+        document.addEventListener('click', e => { if (!e.target.closest('details[data-ob]')) shut(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+        el.addEventListener('toggle', e => { if (e.target.open) el.querySelectorAll('details[data-ob]').forEach(b => { if (b !== e.target) b.open = false; }); }, true);
+        el.oninput = e => { const k = e.target.dataset.q; if (!k) return; OR.q[k] = e.target.value; e.target.closest('.ob').querySelectorAll('.ob-l label').forEach(l => l.hidden = !l.textContent.toLowerCase().includes(e.target.value.toLowerCase())); };
         el.onclick = e => {
-          const t = e.target.closest('[data-p],[data-m],[data-o],[data-csv]'); if (!t) return;
-          if (t.dataset.csv) return orCsv();
-          if (t.dataset.p) OR.p = t.dataset.p;
-          if (t.dataset.m) { if (!OR.months.delete(t.dataset.m)) OR.months.add(t.dataset.m); }
-          if (t.dataset.o) OR.outlet = OR.outlet === t.dataset.o ? '' : t.dataset.o;
+          if (e.target.dataset.done) return shut();
+          const t = e.target.closest('[data-p],[data-m],[data-o],[data-v],[data-csv],[data-clear]'); if (!t) return;
+          const d = t.dataset;
+          if (d.csv) return orCsv();
+          if (d.clear) pick(d.clear)[0].clear();
+          if (d.p) OR.p = d.p;
+          if (d.v) OR.v = d.v;
+          if (d.m && !OR.months.delete(d.m)) OR.months.add(d.m);
+          if (d.o && !OR.sel.delete(d.o)) OR.sel.add(d.o);
           outletReport();
         };
-        el.onchange = e => { OR[e.target.dataset.f] = e.target.value; outletReport(); };
+        el.onchange = e => {
+          const d = e.target.dataset; if (d.q) return;
+          if (d.all) { const [set, list] = pick(d.all); set.clear(); if (e.target.checked) list.forEach(x => set.add(x)); }
+          else if (d.dd) { const set = pick(d.dd)[0]; if (!set.delete(d.val)) set.add(d.val); }
+          else OR[d.f] = e.target.value;
+          outletReport();
+        };
       }
       const all = state.rawData || []; if (!all.length) { el.textContent = 'Sync the Sales report to see outlet-wise sales.'; return; }
       if (OR.data !== all) {
-        OR.data = all; const d = new Set(), c = new Set(); for (const r of all) { d.add(r.date); c.add(r.category); }
-        OR.dates = [...d].sort(); OR.cats = [...c].sort(); OR.months = new Set([OR.dates[OR.dates.length - 1].slice(0, 7)]); OR.outlet = '';
+        OR.data = all; const d = new Set(), c = new Set(); const st = new Set(); for (const r of all) { d.add(r.date); c.add(r.category); st.add(r.store); }
+        OR.stores = [...st].sort(); OR.sel = new Set(); OR.fc = new Set();
+        OR.dates = [...d].sort(); OR.cats = [...c].sort(); OR.months = new Set([OR.dates[OR.dates.length - 1].slice(0, 7)]);
       }
-      const max = OR.dates[OR.dates.length - 1], shift = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+      const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+      const latest = OR.dates[OR.dates.length - 1], max = OR.p === '1d' ? [...OR.dates].reverse().find(d => d < today) || latest : latest, shift = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
       const n = { '1d': 1, '3d': 3, '7d': 7, '30d': 30 }[OR.p];
       let from = n ? shift(max, 1 - n) : OR.from || OR.dates[0], to = n ? max : OR.to || max;
       const byMonth = OR.p === 'month', ms = [...OR.months].sort();
@@ -10716,7 +10734,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       const len = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1, pFrom = shift(from, -len), pTo = shift(from, -1);
       const outs = new Map(), days = new Set(); let total = 0;
       for (const r of all) {
-        if (OR.cat && r.category !== OR.cat) continue;
+        if (OR.fc.size && !OR.fc.has(r.category)) continue;
         const now = inNow(r.date), prev = !byMonth && r.date >= pFrom && r.date <= pTo; if (!now && !prev) continue;
         const v = +r[OR.v] || 0; let o = outs.get(r.store); if (!o) outs.set(r.store, o = { name: r.store, v: 0, prev: 0, d: new Map() });
         if (now) { o.v += v; total += v; days.add(r.date); o.d.set(r.date, (o.d.get(r.date) || 0) + v); } else o.prev += v;
@@ -10725,24 +10743,41 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       const dl = [...days].sort(), monthly = dl.length > 31, cols = monthly ? [...new Set(dl.map(d => d.slice(0, 7)))] : dl;
       const cell = (o, c) => monthly ? dl.reduce((a, d) => a + (d.startsWith(c) ? o.d.get(d) || 0 : 0), 0) : o.d.get(c) || 0;
       const fmt = v => (OR.v === 'netAmt' ? '৳' : '') + Math.round(v).toLocaleString('en-IN');
-      const sel = list.filter(o => !OR.outlet || o.name === OR.outlet);
+      const picked = [...OR.sel], sel = OR.sel.size ? list.filter(o => OR.sel.has(o.name)) : list;
+      const short = v => { const a = Math.abs(v); return a >= 1e5 ? (v / 1e5).toFixed(1) + 'L' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : String(Math.round(v)); };
       const trend = cols.map(c => sel.reduce((a, o) => a + cell(o, c), 0)), tMax = Math.max(1, ...trend);
       const grid = list.map(o => cols.map(c => cell(o, c))), hi = Math.max(1, ...grid.map(g => Math.max(...g, 0)));
       const lbl = c => monthly ? c : c.slice(8) + '/' + c.slice(5, 7);
       const btn = (a, k, t, on) => `<button type="button" data-${a}="${k}" class="${on ? 'on' : ''}">${t}</button>`;
       const growth = o => byMonth || !o.prev ? '' : `<span style="color:${o.v < o.prev ? '#b91c1c' : '#047857'}">${o.v < o.prev ? '▼' : '▲'} ${Math.abs((o.v - o.prev) / Math.abs(o.prev) * 100).toFixed(0)}%</span>`;
       const k = (t, v) => `<div class="k">${t}<b>${v}</b></div>`;
+      const openBox = el.querySelector('details[data-ob][open]'), openKey = openBox ? openBox.dataset.ob : '', oldTop = openBox ? openBox.querySelector('.ob-l').scrollTop : 0;
+      const dd = (key, title, items, set) => {
+        const q = OR.q[key] || '';
+        return `<details data-ob="${key}" ${openKey === key ? 'open' : ''}><summary>${title}<em>${!set.size || set.size === items.length ? 'All' : set.size}</em>▾</summary><div class="ob"><input type="search" data-q="${key}" placeholder="Search ${title.toLowerCase()}" value="${escapeHtml(q)}">
+          <label class="ob-all"><input type="checkbox" data-all="${key}" ${set.size === items.length ? 'checked' : ''}><span>Select all (${items.length})</span></label>
+          <div class="ob-l">${items.map(o => `<label ${String(o).toLowerCase().includes(q.toLowerCase()) ? '' : 'hidden'}><input type="checkbox" data-dd="${key}" data-val="${escapeHtml(o)}" ${set.has(o) ? 'checked' : ''}><span>${escapeHtml(o)}</span></label>`).join('')}</div>
+          <div class="ob-a"><button type="button" data-clear="${key}">Clear</button><button type="button" data-done="1" class="on">Done</button></div></div></details>`;
+      };
+      // one colour per selected outlet; side by side up to 4, stacked beyond that
+      const many = picked.length > 1 ? sel : [], colour = i => `hsl(${(i * 137.5 + 245) % 360} 68% 52%)`, stacked = many.length > 4;
+      const parts = cols.map(c => many.map(o => Math.max(0, cell(o, c))));
+      const gMax = Math.max(1, ...parts.map(p => stacked ? p.reduce((a, b) => a + b, 0) : Math.max(0, ...p)));
+      const chart = !many.length ? `<div class="tr">${cols.map((c, i) => `<div title="${c}: ${fmt(trend[i])}"><em>${short(trend[i])}</em><i style="height:${Math.max(0, trend[i] / tMax * 112)}px"></i>${lbl(c)}</div>`).join('')}</div>`
+        : `<div class="lg">${many.map((o, i) => `<span data-o="${escapeHtml(o.name)}" title="Remove"><b style="background:${colour(i)}"></b>${escapeHtml(o.name)} ×</span>`).join('')}</div>
+          <div class="gr">${cols.map((c, j) => `<div class="g"><div class="${stacked ? 'st' : 'sd'}">${stacked ? `<em>${short(trend[j])}</em>` : ''}${many.map((o, i) => `<div class="b" title="${escapeHtml(o.name)} · ${c}: ${fmt(cell(o, c))}">${stacked ? '' : `<em>${short(cell(o, c))}</em>`}<i style="height:${parts[j][i] / gMax * 130}px;background:${colour(i)}"></i></div>`).join('')}</div><span>${lbl(c)}</span></div>`).join('')}</div>`;
+      queueMicrotask(() => { const b = el.querySelector('details[data-ob][open] .ob-l'); if (b) b.scrollTop = oldTop; });
       OR.csv = [['Outlet', 'Total', ...cols], ...list.map((o, i) => [o.name, o.v, ...grid[i]])];
       el.innerHTML = `<div class="row" style="justify-content:space-between"><h2 class="font-bold text-slate-800">Outlet-wise sales report</h2>${btn('csv', 1, 'Export CSV')}</div>
         <div class="row">${[['1d', 'Last day'], ['3d', 'Last 3 days'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'Months'], ['custom', 'Date range']].map(x => btn('p', x[0], x[1], OR.p === x[0])).join('')}
-        <select data-f="v"><option value="netAmt">Net sales</option><option value="qty" ${OR.v === 'qty' ? 'selected' : ''}>Quantity</option></select>
-        <select data-f="cat"><option value="">All categories</option>${OR.cats.map(c => `<option ${c === OR.cat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select></div>
+        <span class="seg"><button type="button" data-v="netAmt" class="${OR.v === 'netAmt' ? 'on' : ''}">Net sales</button><button type="button" data-v="qty" class="${OR.v === 'qty' ? 'on' : ''}">Quantity</button></span>
+        ${dd('ol', 'Outlets', OR.stores, OR.sel)}${dd('cat', 'Categories', OR.cats, OR.fc)}</div>
         ${byMonth ? `<div class="row">${[...new Set(OR.dates.map(d => d.slice(0, 7)))].reverse().map(m => btn('m', m, m, OR.months.has(m))).join('')}</div>` : ''}
         ${OR.p === 'custom' ? `<div class="row">From <input type="date" data-f="from" value="${from}"> To <input type="date" data-f="to" value="${to}"></div>` : ''}
         <div class="row">${k(byMonth ? (ms.join(', ') || 'No month selected') : from + ' to ' + to, fmt(total))}${k('Average per selling day', fmt(total / (dl.length || 1)))}${k('Outlets with sales', list.length)}${k('Top outlet', list[0] ? escapeHtml(list[0].name) : '–')}</div>
-        <div>${list.map((o, i) => `<div class="bar ${OR.outlet === o.name ? 'on' : ''}" data-o="${escapeHtml(o.name)}"><span>${i + 1}. ${escapeHtml(o.name)}</span><span><i style="width:${Math.max(0, o.v / top * 100)}%"></i></span><b style="text-align:right">${fmt(o.v)}</b>${growth(o)}</div>`).join('') || 'No sales in this period.'}</div>
-        <h3 class="font-bold text-sm">${monthly ? 'Month' : 'Date'}-wise trend: ${escapeHtml(OR.outlet || 'all outlets')}</h3>
-        <div class="tr">${cols.map((c, i) => `<div title="${c}: ${fmt(trend[i])}"><i style="height:${Math.max(0, trend[i] / tMax * 120)}px"></i>${lbl(c)}</div>`).join('')}</div>
+        <div>${list.map((o, i) => `<div class="bar ${OR.sel.has(o.name) ? 'on' : ''}" data-o="${escapeHtml(o.name)}"><span>${i + 1}. ${escapeHtml(o.name)}</span><span><i style="width:${Math.max(0, o.v / top * 100)}%"></i></span><b style="text-align:right">${fmt(o.v)}</b>${growth(o)}</div>`).join('') || 'No sales in this period.'}</div>
+        <h3 class="font-bold text-sm">${monthly ? 'Month' : 'Date'}-wise trend: ${escapeHtml(!picked.length ? 'all outlets' : picked.length > 3 ? picked.length + ' outlets' : picked.join(', '))}</h3>
+        ${chart}
         <div class="mx"><table><thead><tr><th>Outlet</th><th>Total</th>${cols.map(c => `<th>${lbl(c)}</th>`).join('')}</tr></thead><tbody>${list.map((o, i) => `<tr><td>${escapeHtml(o.name)}</td><td><b>${fmt(o.v)}</b></td>${grid[i].map(v => `<td style="background:rgba(79,70,229,${(Math.max(0, v) / hi * .35).toFixed(2)})">${fmt(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     function orCsv() {
