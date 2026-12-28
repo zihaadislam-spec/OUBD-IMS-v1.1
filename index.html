@@ -17209,5 +17209,21 @@ function scan(doc){try{if(!doc||!doc.body)return;attach(doc);enhance(doc);[].for
 scan(document);setInterval(function(){scan(document)},700);
 });
 </script>
+<script id="v60-one-datebar">
+/* Sale Overview: one date control, the smart bar, in the card header in place of the old quick-range buttons */
+addEventListener('load',function(){
+var f=document.getElementById('intelFrame');
+function fix(){
+ var d=f.contentDocument,reset=d&&d.getElementById('resetAllBtn');if(!reset)return;
+ var head=reset.parentElement,card=head.parentElement.parentElement,bar=head.querySelector('.sdb')||card.querySelector('.sdb');if(!bar)return;
+ if(!d.getElementById('oneDate')){var st=d.createElement('style');st.id='oneDate';
+  st.textContent='#resetAllBtn{height:32px;border-radius:99px!important;margin:0}.one-date>.sdb{flex-wrap:wrap;row-gap:2px}.one-date>.sdb button[data-k="x"]{display:none!important}.one-date>.date-preset-btn,.one-date>span.text-xs{display:none!important}';d.head.appendChild(st)}
+ head.classList.add('one-date');
+ if(bar.parentElement!==head)head.insertBefore(bar,reset)}
+function watch(){var d=f.contentDocument;if(!d||!d.body||d.oneDateSeen)return;d.oneDateSeen=1;var wait=0;
+ new MutationObserver(function(){if(!wait)wait=setTimeout(function(){wait=0;fix()},120)}).observe(d.body,{childList:true,subtree:true});fix()}
+f.addEventListener('load',watch);watch();
+});
+</script>
 </body>
 </html>
