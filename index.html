@@ -14083,7 +14083,7 @@ body{font-size:12.5px}
 #filterPanel .filter-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(155px,1fr))!important;gap:8px 10px!important;margin:0!important}
 #filterPanel .control-group{min-width:0!important;gap:3px!important;margin:0!important}
 #filterPanel .control-label{font-size:9.5px!important;letter-spacing:.05em;color:#64748b!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#filterPanel select,#filterPanel .control-group input,#filterPanel .ms-wrap button:first-of-type{height:32px!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;font-size:12px!important;border-radius:9px!important;width:100%}
+#filterPanel select,#filterPanel .control-group input:not([type=checkbox]):not([type=radio]),#filterPanel .ms-wrap button:first-of-type{height:32px!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;font-size:12px!important;border-radius:9px!important;width:100%}
 #filterPanel .sub-panel-row{gap:6px!important;padding:8px 0 0!important;margin-top:8px!important;align-items:center;flex-wrap:wrap}
 #filterPanel .sub-panel-row>span{font-size:11px!important}
 #filterPanel .switch-pill{padding:4px 10px!important;font-size:11.5px!important;border-radius:99px!important;gap:6px!important;background:#fff;transition:.15s}
@@ -14116,6 +14116,22 @@ body{font-size:12.5px}
 .table-shell thead tr:nth-child(2) th{height:30px;font-weight:700!important}
 .table-shell thead tr.gt td{height:32px;font-size:12px!important;font-weight:800!important;box-shadow:0 4px 8px -4px #0f172a55}
 .table-shell .badge{display:inline-block;min-width:52px;text-align:center}
+</style>
+<style id="v63-clean">
+/* dropdown lists */
+.ms-wrap input[type=checkbox],#ouList input{width:16px!important;height:16px!important;min-height:0!important;flex:none!important;margin:0!important;padding:0!important;accent-color:#0f766e}
+.ms-wrap label{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;margin:1px 6px!important;padding:7px 10px!important;border-radius:8px!important;font-size:12.5px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important;text-align:left!important;color:#1e293b!important;cursor:pointer}
+.ms-wrap label:hover{background:#f1f5f9}
+.ms-wrap label span{flex:1;text-align:left!important}
+/* one quiet table palette */
+.table-shell.table-shell.table-shell thead tr th{background:#f8fafc!important;color:#64748b!important;border:0!important;border-bottom:1px solid #e2e8f0!important;border-right:1px solid #eef2f6!important}
+.table-shell.table-shell.table-shell thead tr:first-child th{background:#fff!important;color:#0f172a!important;font-size:12px!important;letter-spacing:.06em;border-top:0!important;border-right:2px solid #cbd5e1!important}
+.table-shell.table-shell.table-shell.table-shell thead tr.gt td{background:#ecfdf5!important;color:#064e3b!important;border:0!important;border-bottom:2px solid #10b981!important;border-right:1px solid #d1fae5!important}
+.table-shell.table-shell.table-shell thead tr.gt td *{color:#064e3b!important}
+.table-shell.table-shell.table-shell tbody tr td{background:#fff!important;border:0!important;border-bottom:1px solid #f1f5f9!important;border-right:1px solid #f4f6f9!important;color:#334155}
+.table-shell.table-shell.table-shell tbody tr:nth-child(even) td{background:#fafbfc!important}
+.table-shell.table-shell.table-shell tbody tr:hover td{background:#f0fdfa!important}
+.table-shell.table-shell.table-shell tbody tr td.freeze-col,.table-shell.table-shell.table-shell thead tr th.freeze-col{border-right:2px solid #e2e8f0!important;color:#0f172a!important}
 </style>
 </head>
 <body>
@@ -15639,14 +15655,14 @@ body{font-size:12.5px}
         to.value = from.value; if (from.numFmt) to.numFmt = from.numFmt;
       }
       ws.spliceRows(r + 1, 1);
-      const PAL = [['FF065F46', 'FFD1FAE5', 'FFF3FCF8'], ['FF3730A3', 'FFE0E7FF', 'FFF5F7FF'], ['FF92400E', 'FFFEF3C7', 'FFFFFBEB'], ['FF9D174D', 'FFFCE7F3', 'FFFDF5F9'], ['FF155E75', 'FFCFFAFE', 'FFF2FDFF'], ['FF5B21B6', 'FFEDE9FE', 'FFF8F6FF']];
+      const PAL = [['FF334155', 'FFF1F5F9', 'FFFAFBFC'], ['FF475569', 'FFF8FAFC', 'FFFAFBFC']];
       const line = { style: 'thin', color: { argb: 'FFD5DDE8' } }, box = { top: line, left: line, bottom: line, right: line };
       for (let y = 1; y <= r; y++) {
         for (let c = 1; c <= totalDataCols + 1; c++) {
           const cell = ws.getCell(y, c), g = Math.floor((c - 2) / subCols.length), p = PAL[g % PAL.length];
           const total = optRowTotal && g === groups.length - 1;
-          const bg = y <= 2 && c === 1 ? 'FF0F172A' : y === 3 ? (c === 1 ? 'FF0F766E' : total ? 'FF334155' : p[0]) : c === 1 ? 'FFFFFFFF' : total ? 'FFF1F5F9' : y === 1 ? p[0] : y === 2 ? p[1] : y % 2 ? p[2] : 'FFFFFFFF';
-          const white = y === 3 || y === 1 || (y === 2 && (c === 1 || total));
+          const bg = y <= 2 && c === 1 ? 'FF1E293B' : y === 3 ? 'FFD1FAE5' : c === 1 ? 'FFFFFFFF' : total ? 'FFF1F5F9' : y === 1 ? p[0] : y === 2 ? p[1] : y % 2 ? p[2] : 'FFFFFFFF';
+          const white = y === 1 || (y === 2 && (c === 1 || total));
           cell.fill = fill(y <= 2 && total ? (y === 1 ? 'FF0F172A' : 'FF334155') : bg);
           cell.font = { name: 'Calibri', size: y === 1 ? 12 : 10.5, bold: y <= 3 || c === 1, color: { argb: white ? 'FFFFFFFF' : y === 2 ? p[0] : 'FF1E293B' } };
           cell.alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle', indent: c === 1 ? 1 : 0, wrapText: y <= 2 };
