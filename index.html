@@ -4144,7 +4144,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
         if (sizeFilter !== "ALL" && rSize !== sizeFilter) return false;
         if (searchQ) {
           const hay = `${r.item} ${rColor} ${r.barcode || ""} ${r.code || ""} ${r.userBarcode || ""} ${r.styleCode || ""}`.toLowerCase();
-          if (!hay.includes(searchQ)) return false;
+          if (!wordsHit(hay, searchQ, rSize)) return false;
         }
         return true;
       });
@@ -5336,6 +5336,7 @@ function makeMatcher(raw, type) {
 const FILTER_HINT = "Filter…  (text, a|b, !not, >5, 1..9)";
 
 /* ===== DataGrid: sortable, per-column filters, pagination, CSV — for large datasets ===== */
+function wordsHit(hay, q, size) { const s = String(size || "").toLowerCase(); return q.split(/\s+/).filter(Boolean).every(t => s && /^(xs|s|m|l|xl|xxl|xxxl|[2-6]xl)$/.test(t) ? s === t : hay.includes(t)); }
 function DataGrid(host, o) {
   const st = { f: {}, sort: null, page: 0, size: 100, rows: [], view: [], dd: {} };
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -5378,7 +5379,7 @@ function DataGrid(host, o) {
   function update(keepPage) {
     const qs = String((o.search && o.search()) || "").toLowerCase().trim();
     let v = st.rows;
-    if (qs) v = v.filter(r => (r._s || (r._s = (o.cols.map(c => r[c.k]).join(" ") + " " + (r.sku || "")).toLowerCase())).includes(qs));
+    if (qs) v = v.filter(r => wordsHit(r._s || (r._s = (o.cols.map(c => r[c.k]).join(" ") + " " + (r.sku || "")).toLowerCase()), qs, r.size));
     for (const c of o.cols) { const fv = st.f[c.k]; if (fv instanceof Set) { v = v.filter(r => fv.has(String(r[c.k] ?? "").trim())); continue; } const m = makeMatcher(fv, c.type); if (m) v = v.filter(r => m(r[c.k])); }
     if (st.sort) { const { k, d } = st.sort, num = o.cols.find(c => c.k === k).type === "num"; v = v.slice().sort((a, b) => num ? (a[k] - b[k]) * d : String(a[k] ?? "").localeCompare(String(b[k] ?? ""), undefined, { numeric: true }) * d); }
     st.view = v; o.onView && o.onView(v);
@@ -8011,7 +8012,7 @@ self.onmessage = async (ev) => {
                 store.styleSearchMeta[g] = seg.styleHead[i] + (bcs ? ' ' + bcs : '');
                 store.styleDisplayName[g] = seg.styleName[i] || '';
               } else {
-                if (bcs && store.styleSearchMeta[g].length < 6000) store.styleSearchMeta[g] += ' ' + bcs;
+                if (bcs) store.styleSearchMeta[g] += ' ' + bcs;
                 if (!store.styleDisplayName[g] && seg.styleName[i]) store.styleDisplayName[g] = seg.styleName[i];
               }
             }
@@ -8510,7 +8511,7 @@ self.onmessage = async (ev) => {
       if (searchQ.length > 0) {
         styleAllowedMask = new Uint8Array(store.dicts.style.size);
         for (let s = 0; s < store.dicts.style.size; s++) {
-          if (store.styleSearchMeta[s] && store.styleSearchMeta[s].includes(searchQ)) {
+          if (store.styleSearchMeta[s] && searchQ.split(/\s+/).every(t => store.styleSearchMeta[s].includes(t))) {
             styleAllowedMask[s] = 1;
           }
         }
@@ -10536,6 +10537,11 @@ By Sold Qty
         r.vendor = found || 'NA';
       }
     }
+    // Every typed word must be found. A size word (M, XL...) must equal the size. Dates do not apply to stock.
+    function sbHit(r, term, extra) {
+      const hay = [r.item, r.styleCode, r.barcode, r.category, r.subcategory, r.subsubcategory, r.store, r.colour, r.vendor, ...(extra || [])].join(' ').toLowerCase(), size = String(r.size || '').toLowerCase();
+      return term.split(/\s+/).filter(t => t && (extra || !/^\d{4}-\d{2}/.test(t))).every(t => /^(xs|s|m|l|xl|xxl|xxxl|[2-6]xl)$/.test(t) ? size === t : hay.includes(t));
+    }
     function rebuildTable() {
       fillStockVendors();
       state.shown = 200; const sc = document.getElementById('tblScroll'); if (sc) sc.scrollTop = 0;
@@ -10546,8 +10552,7 @@ By Sold Qty
         rows = rows.filter(r => {
           for (let i = 0; i < act.length; i++) if (!act[i][1].has(String(r[act[i][0]]))) return false;
           if (!term) return true;
-          return String(r.barcode || '').toLowerCase().includes(term) || r.item.toLowerCase().includes(term) || (r.styleCode || '').toLowerCase().includes(term) || r.category.toLowerCase().includes(term) || r.subcategory.toLowerCase().includes(term) ||
-            r.subsubcategory.toLowerCase().includes(term) || r.store.toLowerCase().includes(term) || r.code.toLowerCase().includes(term) || r.date.includes(term);
+          return sbHit(r, term, [r.code, r.date]);
         });
       }
       renderTableKpis(rows);
@@ -10583,7 +10588,7 @@ By Sold Qty
           if (!fl.every(([k, v]) => v.has(NORM(r[k])))) continue;
           if (mf && !mf.has(NORM(r.mrp))) continue;
           const q = state.tableSearch.toLowerCase().trim();
-          if (q && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(q))) continue;
+          if (q && !sbHit(r, q)) continue;
           const k1 = sd.map(k => NORM(r[k])).join('||');
           add(sm, k1, r); add(sm, k1 + '@' + NORM(r.mrp), r);
           if (r.styleCode) { const k2 = NORM(r.styleCode) + '||' + fd.map(k => NORM(r[k])).join('||'); add(sm2, k2, r); add(sm2, k2 + '@' + NORM(r.mrp), r); }
@@ -10644,7 +10649,7 @@ By Sold Qty
           const noVendor = !!(F.vendor && F.vendor.size) && r.vendor === 'NA';
           if (!fl.every(([k, set]) => (noVendor && k === 'vendor') || set.has(N(r[k]))) || (mf && !mf.has(N(r.mrp)))) continue;
           const sq = state.tableSearch.toLowerCase().trim();
-          if (sq && ![r.item, r.styleCode, r.category, r.subcategory, r.subsubcategory, r.store].some(x => String(x || '').toLowerCase().includes(sq))) continue;
+          if (sq && !sbHit(r, sq)) continue;
           if (noVendor && !F.vendor.has('NA')) { unknown += r.qty; continue; }
           q += r.qty; v += r.qty * r.mrp;
         }
@@ -15692,12 +15697,12 @@ const bsCache = new WeakMap();
 let bsInStock = false;
 function bsHay(r) {
   let h = bsCache.get(r);
-  if (!h) { const s = [r.barcode, r.userBarcode, r.code, r.styleCode, r.item, r.color, r.category, r.midSubCat, r.subSubCat, r.subCat, r.outlet, ...(r.codes || [])].filter(Boolean).join(" ").toLowerCase(); h = { s, n: s.replace(/[^a-z0-9]/g, "") }; bsCache.set(r, h); }
+  if (!h) { const s = [r.barcode, r.userBarcode, r.code, r.styleCode, r.item, r.color, r.category, r.midSubCat, r.subSubCat, r.subCat, r.outlet, r.vendor, ...(r.codes || [])].filter(Boolean).join(" ").toLowerCase(); h = { s, n: s.replace(/[^a-z0-9]/g, "") }; bsCache.set(r, h); }
   return h;
 }
 function bsSearch(list, q) {
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean), nt = toks.map(t => t.replace(/[^a-z0-9]/g, "")), out = [];
-  for (const r of list) { const h = bsHay(r); let ok = true; for (let i = 0; i < toks.length; i++) if (!(h.s.includes(toks[i]) || (nt[i] && h.n.includes(nt[i])))) { ok = false; break; } if (ok) out.push(r); }
+  for (const r of list) { const h = bsHay(r); let ok = true; for (let i = 0; i < toks.length; i++) if (/^(xs|s|m|l|xl|xxl|xxxl|[2-6]xl)$/.test(toks[i]) ? String(r.size || "").toLowerCase() !== toks[i] : !(h.s.includes(toks[i]) || (nt[i] && h.n.includes(nt[i])))) { ok = false; break; } if (ok) out.push(r); }
   return out;
 }
 function bsSaleQtyMap() {
