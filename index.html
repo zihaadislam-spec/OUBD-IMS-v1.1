@@ -1011,7 +1011,7 @@ document.querySelectorAll('iframe').forEach(function(f){try{['mousedown','click'
           <div><span>Challan lines</span><b id="tfKRows">0</b></div><div><span>Total qty</span><b id="tfKQty">0</b></div>
           <div><span>Challans</span><b id="tfKCh">0</b></div><div><span>Sent from</span><b id="tfKFrom">0</b><small class="tf-n" id="tfNFrom"></small></div><div><span>Received by</span><b id="tfKTo">0</b><small class="tf-n" id="tfNTo"></small></div><div><span>Total value</span><b id="tfKVal">৳0</b></div>
         </div>
-        <div id="tfInsight"></div>
+        <div class="tf-bar"><div id="tfDate"></div><div id="tfInsight"></div></div>
         <div id="transferTableContainer"></div>
       </div>
     </section>
@@ -5407,7 +5407,7 @@ function tfInsight(v) {
   names("tfKFrom", "tfNFrom", "from"); names(null, "tfNTo", "to");
   let pending = 0, days = 0, n = 0; for (const r of v) { if (!r.rcvDate) pending += r.qty; else { const d = (Date.parse(r.rcvDate) - Date.parse(r.date)) / 864e5; if (d >= 0) { days += d; n++; } } }
   const g = tfGroups(), max = Math.max(1, ...g.map(e => e.qty));
-  box.innerHTML = `<div class="tf-top">${Object.keys(TF_DIM).map(k => `<button type="button" data-tab="${k}" class="${k === tfTab ? "on" : ""}">${k}</button>`).join("")}<span>Not yet received: <b>${pending.toLocaleString()} pcs</b></span><span>Average transit: <b>${n ? (days / n).toFixed(1) + " days" : "—"}</b></span><button type="button" data-csv>Export summary</button></div>` +
+  box.innerHTML = `<div class="tf-top">${Object.keys(TF_DIM).map(k => `<button type="button" data-tab="${k}" class="${k === tfTab ? "on" : ""}">${k}</button>`).join("")}</div><div class="tf-stats"><span>Not yet received: <b>${pending.toLocaleString()} pcs</b></span><span>Average transit: <b>${n ? (days / n).toFixed(1) + " days" : "—"}</b></span><button type="button" data-csv>Export summary</button></div>` +
     (tfPick ? `<button type="button" class="tf-clear" data-clear>Showing ${safeCell(tfPick.v)} ✕</button>` : "") +
     `<div class="tf-list">${g.slice(0, 50).map((e, i) => `<button type="button" data-i="${i}"><b>${safeCell(e.k)}</b><span>${e.qty.toLocaleString()} pcs, ${e.ch.size} challan, ৳${Math.round(e.val).toLocaleString()}</span><i style="width:${Math.max(2, e.qty / max * 100)}%"></i></button>`).join("")}</div>`;
 }
@@ -5417,12 +5417,53 @@ document.addEventListener("click", e => {
   if (d.csv !== undefined) { const q = x => `"${String(x).replace(/"/g, '""')}"`; downloadCSV([[tfTab, "Qty", "Challans", "Lines", "Value"], ...tfGroups().map(x => [x.k, x.qty, x.ch.size, x.lines, Math.round(x.val)])].map(r => r.map(q).join(",")).join("\n"), "transfer_summary.csv"); return; }
   tfPick = d.clear !== undefined ? null : { d: tfTab, v: tfGroups()[+d.i].k }; renderTransferTracker();
 });
+/* date range: presets count back from the latest challan date in the report */
+let tfA = "", tfB = "", tfPre = "all", tfCal = null, tfStart = "", tfView0 = "";
+const tfIso = d => d.toISOString().slice(0, 10), tfD = s => new Date(s + "T00:00:00Z");
+const tfNice = s => tfD(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+function tfMax() { let m = ""; for (const r of appState.transfer) { const d = String(r.date || "").slice(0, 10); if (/^\d{4}-/.test(d) && d > m) m = d; } return m || tfIso(new Date()); }
+function tfRange(k) {
+  const end = tfMax(), e = tfD(end), y = e.getUTCFullYear(), m = e.getUTCMonth(), back = n => tfIso(new Date(e - (n - 1) * 864e5));
+  return k === "7" ? [back(7), end] : k === "30" ? [back(30), end] : k === "month" ? [end.slice(0, 8) + "01", end] : k === "last" ? [tfIso(new Date(Date.UTC(y, m - 1, 1))), tfIso(new Date(Date.UTC(y, m, 0)))] : ["", ""];
+}
+function tfDateBar() {
+  const box = document.getElementById("tfDate"); if (!box) return;
+  const label = tfPre === "custom" && tfA ? tfNice(tfA) + " – " + tfNice(tfB) : "Custom";
+  box.title = tfA ? "Challan date " + tfNice(tfA) + " – " + tfNice(tfB) : "All challan dates";
+  box.innerHTML = `<div class="tf-seg">${[["all", "All"], ["7", "7 days"], ["30", "30 days"], ["month", "This month"], ["last", "Last month"]].map(x => `<button type="button" data-pre="${x[0]}" class="${tfPre === x[0] ? "on" : ""}" aria-pressed="${tfPre === x[0]}">${x[1]}</button>`).join("")}<button type="button" data-open class="${tfPre === "custom" ? "on" : ""}">📅 ${label}</button><button type="button" data-reset class="rs">Reset</button></div>`;
+}
+function tfDraw() {
+  const v = tfD(tfView0), month = o => {
+    const f = new Date(Date.UTC(v.getUTCFullYear(), v.getUTCMonth() + o, 1)), y = f.getUTCFullYear(), m = f.getUTCMonth(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    let h = `<div class="tf-m"><b>${f.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</b><div>${["Sa", "Su", "Mo", "Tu", "We", "Th", "Fr"].map(d => `<em>${d}</em>`).join("")}${"<span></span>".repeat((f.getUTCDay() + 1) % 7)}`;
+    for (let i = 1; i <= days; i++) { const d = tfIso(new Date(Date.UTC(y, m, i))), edge = tfStart ? d === tfStart : d === tfA || d === tfB, mid = !tfStart && tfA && d > tfA && d < tfB; h += `<button type="button" data-day="${d}" class="${edge ? "edge" : mid ? "mid" : ""}">${i}</button>`; }
+    return h + "</div></div>";
+  };
+  tfCal.innerHTML = `<div class="tf-ch"><button type="button" data-nav="-1" aria-label="Previous month">‹</button><span>${tfStart ? "Now pick the end date" : "Pick the start date"}</span><button type="button" data-nav="1" aria-label="Next month">›</button></div><div class="tf-ms">${month(0)}${month(1)}</div>`;
+}
+function tfApply(pre, a, b) { tfPre = pre; tfA = a; tfB = b; renderTransferTracker(); }
+document.addEventListener("click", e => {
+  const t = e.target, b = t.closest && t.closest("#tfDate button, #tfCal button");
+  if (!b) { if (tfCal && !(t.closest && t.closest("#tfCal"))) tfCal.hidden = true; return; }
+  const d = b.dataset;
+  if (d.open !== undefined) {
+    if (!tfCal) { tfCal = document.createElement("div"); tfCal.id = "tfCal"; tfCal.hidden = true; document.body.appendChild(tfCal); }
+    tfCal.hidden = !tfCal.hidden; if (tfCal.hidden) return;
+    const x = tfD(tfB || tfMax()); tfView0 = tfIso(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() - 1, 1))); tfStart = ""; tfDraw();
+    const r = b.getBoundingClientRect(), w = tfCal.getBoundingClientRect().width;
+    tfCal.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; tfCal.style.top = Math.max(8, Math.min(r.bottom + 8, innerHeight - tfCal.getBoundingClientRect().height - 8)) + "px";
+  } else if (d.nav) { const x = tfD(tfView0); tfView0 = tfIso(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + +d.nav, 1))); tfDraw(); }
+  else if (d.day) { if (!tfStart) { tfStart = d.day; tfDraw(); } else { const p = [tfStart, d.day].sort(); tfStart = ""; tfCal.hidden = true; tfApply("custom", p[0], p[1]); } }
+  else { if (tfCal) tfCal.hidden = true; if (d.reset !== undefined) { tfPick = null; const q = document.getElementById("transferSearchInput"); if (q) q.value = ""; if (tfGrid) tfGrid.clear(); tfApply("all", "", ""); } else tfApply(d.pre, ...tfRange(d.pre)); }
+  e.stopPropagation();
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && tfCal) tfCal.hidden = true; });
 function renderTransferTracker() {
   const host = document.getElementById("transferTableContainer"); if (!host) return;
   const dFmt = (v) => v ? safeCell(formatDisplayDate(v)) : "—";
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   if (!tfGrid) tfGrid = DataGrid(host, {
-    name: "transfers", empty: "No transfer data yet. Upload the transfer / store-receive report in Data Sync & Upload Hub.",
+    name: "transfers", empty: "No transfer lines to show. Check the date range, or upload the transfer / store-receive report.",
     search: () => document.getElementById("transferSearchInput")?.value,
     cols: [
       { k: "date", label: "Challan date", type: "date", fmt: dFmt }, { k: "rcvDate", label: "Received", type: "date", fmt: dFmt },
@@ -5436,7 +5477,8 @@ function renderTransferTracker() {
       set("tfKRows", v.length.toLocaleString()); set("tfKQty", q.toLocaleString()); set("tfKCh", ch.size.toLocaleString()); set("tfKTo", to.size); set("tfKVal", "৳" + Math.round(val).toLocaleString()); tfInsight(v); }
   });
   enrichTransfer();
-  tfGrid.setRows(tfPick ? appState.transfer.filter(r => TF_DIM[tfPick.d](r) === tfPick.v) : appState.transfer);
+  tfDateBar();
+  tfGrid.setRows(tfPick || tfA || tfB ? appState.transfer.filter(r => { const d = String(r.date || "").slice(0, 10); return (!tfA || d >= tfA) && (!tfB || (d && d <= tfB)) && (!tfPick || TF_DIM[tfPick.d](r) === tfPick.v); }) : appState.transfer);
   if (window.lucide) lucide.createIcons();
 }
 
@@ -16911,6 +16953,28 @@ host.addEventListener('load',collapsible);collapsible();
 .tf-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px;max-height:170px;overflow:auto}.tf-list button{text-align:left;border:1px solid #e2e8f0;border-radius:10px;padding:7px 10px;background:#fff;color:#0f172a;cursor:pointer;font-size:12px}.tf-list button:hover{border-color:#0f766e}.tf-list b,.tf-list span{display:block}.tf-list span{color:#64748b;font-size:11px}.tf-list i{display:block;height:3px;margin-top:5px;background:#0f766e;border-radius:9px}
 .ss-view{display:inline-flex;gap:4px;align-items:center}
 #ssExp{position:fixed;z-index:2147483001;width:250px;padding:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px #0f172a2e;zoom:var(--unz,1)}#ssExp[hidden]{display:none}#ssExp button{display:block;width:100%;text-align:left;border:0;background:none;color:#0f172a;padding:9px 10px;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer}#ssExp button:hover{background:#f0fdfa}#ssExp small{display:block;font-weight:500;color:#64748b}
+</style>
+<style id="v45-tf">
+#tfDate{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tf-seg,.tf-top{background:#f1f5ff;border:1px solid #e0e7ff;border-radius:99px;padding:5px;width:fit-content;max-width:100%}.tf-seg{display:flex;flex-wrap:wrap;gap:4px}
+.tf-top{width:auto;border-radius:22px}
+.tf-seg button,.tf-top button{border:0!important;background:transparent;color:#334155;border-radius:99px!important;padding:7px 15px;font-weight:700;font-size:12px;cursor:pointer;transition:background .15s}
+.tf-seg button:hover,.tf-top button:hover{background:#e4e7ff}
+.tf-seg button.on,.tf-top button.on{background:linear-gradient(135deg,#7c3aed,#4f46e5)!important;color:#fff!important;box-shadow:0 4px 12px #6d28d955}
+.tf-seg .rs{border:1px solid #fecdd3!important;background:#fff1f2;color:#e11d48}.tf-top [data-csv]{background:#fff;box-shadow:0 1px 4px #0f172a1f}
+#tfCal{position:fixed;z-index:2147483001;background:#fff;color:#0f172a;border:1px solid #e0e7ff;border-radius:18px;padding:14px;box-shadow:0 22px 50px #312e8133;zoom:var(--unz,1);max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}#tfCal[hidden]{display:none}
+.tf-ch{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#6d28d9}.tf-ch button{border:0;background:#f1f5ff;border-radius:99px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#4f46e5}
+.tf-ms{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}.tf-m>b{display:block;text-align:center;font-size:13px;margin-bottom:6px}.tf-m>div{display:grid;grid-template-columns:repeat(7,32px);row-gap:2px}
+.tf-m em{font-style:normal;text-align:center;font-size:10px;font-weight:800;color:#94a3b8;padding:3px 0}.tf-m button{height:32px;border:0;background:none;color:inherit;font-size:12px;font-weight:600;cursor:pointer;border-radius:10px}
+.tf-m button:hover{background:#e0e7ff}.tf-m button.mid{background:#ede9fe;border-radius:0}.tf-m button.edge{background:#6d28d9;color:#fff}
+.dark .tf-seg,.dark .tf-top{background:#0f172a;border-color:#1e293b}.dark .tf-seg button:not(.on):not(.rs),.dark .tf-top button:not(.on):not([data-csv]){color:#e2e8f0}
+</style>
+<style id="v46-tfrow">
+.tf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.tf-bar #tfInsight{display:contents}.tf-bar #tfDate{margin:0}
+.tf-bar .tf-seg,.tf-bar .tf-top{display:flex;flex-wrap:nowrap;gap:1px;padding:3px;border-radius:99px;max-width:100%;overflow-x:auto;width:auto}
+.tf-bar .tf-seg button,.tf-bar .tf-top button{padding:4px 9px;font-size:11px;white-space:nowrap;flex:none}
+.tf-stats{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:11px;color:#64748b}.tf-stats button{margin-left:auto;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:99px;padding:4px 11px;font-size:11px;font-weight:700;cursor:pointer}
+.tf-bar .tf-clear,.tf-bar .tf-list{flex:1 0 100%;margin:0}.tf-bar .tf-clear{flex:none}
 </style>
 <script id="v31-smartfs">
 addEventListener('load',function(){
