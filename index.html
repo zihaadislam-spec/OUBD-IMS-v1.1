@@ -3695,6 +3695,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
           if (f.kw && !f.kw[f.hay[i]]) continue;
           if (ctx.mrpSet && !ctx.mrpSet.has(mrpOf(S.rows[i]))) continue;
           e.sellQty += q;
+          if (q > 0) { (e._it || (e._it = new Set())).add(S.rows[i].item); (e._mr || (e._mr = new Set())).add(Math.round(+S.rows[i].mrp || 0)); }
           { const rw = S.rows[i], z = rw.size || 'STD'; (e._sz || (e._sz = {}))[z] = (e._sz[z] || 0) + q; if (q > 0) { scopeInfo.items.add(rw.item); scopeInfo.colors.add(rw.color); if (rw.styleCode) scopeInfo.styles.add(rw.styleCode); } }
           e._sellVal += v;
           if (d) {
@@ -3721,6 +3722,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
           if (f.kw && !f.kw[f.hay[i]]) continue;
           if (ctx.mrpSet && !ctx.mrpSet.has(mrpOf(T.rows[i]))) continue;
           e.stockQty += qty[i];
+          if (qty[i] > 0 && (T.rows || [])[i]) { (e._it || (e._it = new Set())).add(T.rows[i].item); (e._mr || (e._mr = new Set())).add(Math.round(+T.rows[i].mrp || 0)); }
           e.stockVal = (e.stockVal || 0) + qty[i] * (+((T.rows || [])[i] || {}).mrp || 0);
         }
       }
@@ -3840,10 +3842,11 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       return `<div class="fi">${sh('Item', scopeInfo.items, 4)}${sh('Colour', scopeInfo.colors, 8)}${sh('Style code', scopeInfo.styles, 6)}</div>`;
     }
     function allOutletCard(list, showRatio, tag) {
-      const t = { sellQty: 0, stockQty: 0, rcvQty: 0, sell7d: 0, sell1m: 0, sell3m: 0 }, sz = {};
+      const t = { sellQty: 0, stockQty: 0, stockVal: 0, _sellVal: 0, sell7d: 0, sell1m: 0, sell3m: 0 }, sz = {};
+      const tk = v => '৳' + Math.round(v || 0).toLocaleString('en-IN');
       let first = '', last = '';
       list.forEach(o => {
-        for (const k in t) t[k] += o[k];
+        for (const k in t) t[k] += o[k] || 0;
         for (const z in (o._sz || {})) sz[z] = (sz[z] || 0) + o._sz[z];
         if (o.firstSellDate && (!first || o.firstSellDate < first)) first = o.firstSellDate;
         if (o.lastSellDate && (!last || o.lastSellDate > last)) last = o.lastSellDate;
@@ -3853,7 +3856,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       const box = (label, value) => `<div class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"><div class="text-[9px] font-bold uppercase text-slate-400">${label}</div><div class="text-sm font-extrabold font-mono text-slate-900 dark:text-white">${value}</div></div>`;
       return `<article class="col-span-full rounded-2xl border-2 border-brand-500 bg-brand-50/60 dark:bg-brand-950/30 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold text-slate-900 dark:text-white">All Outlets (${list.length})</h3><span class="text-[10px] font-semibold text-brand-700 dark:text-brand-300">${tag}</span></div>
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${box('Sell Qty', t.sellQty.toLocaleString())}${box('Current Stock', t.stockQty.toLocaleString())}${box('Receive Qty', t.rcvQty.toLocaleString())}${box('Sell Through', through)}${box('Daily Avg Sell', avg.toFixed(2))}
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">${box('Sell Qty', t.sellQty.toLocaleString())}${box('Current Stock', t.stockQty.toLocaleString())}${box('Stock Value', tk(t.stockVal))}${box('Sale Amount', tk(t._sellVal))}${box('Sell Through', through)}${box('Daily Avg Sell', avg.toFixed(2))}
         ${box('Last 7 Days', t.sell7d.toLocaleString())}${box('Last 1 Month', t.sell1m.toLocaleString())}${box('Last 3 Months', t.sell3m.toLocaleString())}${box('First Sell Date', formatDisplayDate(first || null))}${box('Last Sell Date', formatDisplayDate(last || null))}</div>
         ${showRatio ? ratioTiles(sz) : ''}
       </article>`.replace('</div>\n        <div class="grid', '</div>' + scopeChips() + '\n        <div class="grid');
@@ -3951,7 +3954,12 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
                   ${item.outlet}
                 </h3>
                 <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800/80 max-w-full truncate" title="${activeCats.join(', ')}">
-                  ${catTagLabel}
+                  ${catTagLabel}${(() => {
+                    const x = v => String(v).replace(/</g, '&lt;'), it = [...(item._it || [])].filter(Boolean), mr = [...(item._mr || [])].filter(v => v > 0).sort((a, b) => a - b);
+                    const names = it.length > 2 ? it.length + ' items' : it.map(x).join(', ');
+                    const price = !mr.length ? '' : mr.length > 3 ? '৳' + mr[0] + '–' + mr[mr.length - 1] : mr.map(v => '৳' + v).join(', ');
+                    return (names ? ' › ' + names : '') + (price ? ' · MRP ' + price : '');
+                  })()}
                 </span>
               </div>
               ${hasActivity ? `<span class="shrink-0 mt-0.5 w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]" title="Active"></span>` : `<span class="shrink-0 mt-0.5 w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" title="No activity"></span>`}
@@ -3983,32 +3991,24 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
             <!-- Compact Metric Rows (Sell, Current Stock + Details Triggers) -->
             <div class="space-y-1.5">
               <!-- Sell Qty -->
-              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-                <div class="flex items-center gap-2">
-                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sell Qty</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-extrabold font-mono text-amber-600 dark:text-amber-400">${item.sellQty.toLocaleString()}</span>
-                  <button type="button" onclick="openDetailsModal('${safeOutlet}', 'sell')" class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500 hover:text-amber-600 transition">
-                    Details
-                  </button>
-                </div>
+              <div class="grid grid-cols-2 gap-1.5">
+              <div class="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 min-w-0">
+                <div class="flex items-center justify-between gap-1"><span class="text-[9px] font-bold uppercase text-slate-500">Sell Qty</span><button type="button" onclick="openDetailsModal('${safeOutlet}', 'sell')" class="px-1.5 rounded-md text-[9px] font-semibold bg-white dark:bg-slate-800 border border-slate-200">Details</button></div>
+                <div class="text-sm font-extrabold font-mono text-amber-600">${item.sellQty.toLocaleString()}</div>
               </div>
-
-              <!-- Current Stock -->
-              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-                <div class="flex items-center gap-2">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Current Stock</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-extrabold font-mono text-emerald-600 dark:text-emerald-400">${item.stockQty.toLocaleString()}</span>
-                  <button type="button" onclick="openDetailsModal('${safeOutlet}', 'stock')" class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-600 transition">
-                    Details
-                  </button>
-                </div>
+              <div class="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 min-w-0">
+                <div class="flex items-center justify-between gap-1"><span class="text-[9px] font-bold uppercase text-slate-500">Sell Amount</span></div>
+                <div class="text-sm font-extrabold font-mono text-amber-600">৳${Math.round(item._sellVal || 0).toLocaleString('en-IN')}</div>
               </div>
+              <div class="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 min-w-0">
+                <div class="flex items-center justify-between gap-1"><span class="text-[9px] font-bold uppercase text-slate-500">Current Stock</span><button type="button" onclick="openDetailsModal('${safeOutlet}', 'stock')" class="px-1.5 rounded-md text-[9px] font-semibold bg-white dark:bg-slate-800 border border-slate-200">Details</button></div>
+                <div class="text-sm font-extrabold font-mono text-emerald-600">${item.stockQty.toLocaleString()}</div>
+              </div>
+              <div class="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 min-w-0">
+                <div class="flex items-center justify-between gap-1"><span class="text-[9px] font-bold uppercase text-slate-500">Stock Value</span></div>
+                <div class="text-sm font-extrabold font-mono text-emerald-600">৳${Math.round(item.stockVal || 0).toLocaleString('en-IN')}</div>
+              </div>
+            </div>
             </div>
 
             <!-- Compact 3-Column Sales Dates & Daily Velocity Bar (FIRST SELL DATE replaces FIRST RCV DATE) -->
@@ -10668,6 +10668,71 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
       el.innerHTML = head + `<div class="sm-sum"><div><small>Sold ratio</small><b>${line(sold, sMin)}</b><em>${sT.toLocaleString()} pcs sold</em></div><div><small>Stock ratio</small><b>${line(stock, kMin)}</b><em>${kT.toLocaleString()} pcs in stock</em></div></div>
         <div class="overflow-auto"><table class="sm-t2"><thead><tr><th>Size</th><th>Sold</th><th>Sold %</th><th>Sold ratio</th><th>Sold <span style="color:#6366f1">■</span> vs Stock <span style="color:#10b981">■</span></th><th>Stock ratio</th><th>Stock %</th><th>Stock</th><th>Sell-through</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
+    // ---- Outlet-wise sales report ----
+    const OR = { p: '7d', from: '', to: '', months: new Set(), cat: '', v: 'netAmt', outlet: '', data: null };
+    function outletReport() {
+      let el = document.getElementById('outletRpt');
+      if (!el) {
+        el = document.createElement('section'); el.id = 'outletRpt'; el.dataset.view = 'over'; el.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3';
+        document.querySelector('main').appendChild(el);
+        const st = document.createElement('style');
+        st.textContent = '#outletRpt .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#outletRpt button,#outletRpt select,#outletRpt input{border:1px solid #e2e8f0;border-radius:9px;padding:6px 11px;font-size:12px;background:#fff;font-weight:600}#outletRpt button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}#outletRpt .k{flex:1 1 150px;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;font-size:11px;color:#64748b}#outletRpt .k b{display:block;font-size:18px;color:#0f172a}#outletRpt .bar{display:grid;grid-template-columns:minmax(110px,190px) 1fr 110px 70px;gap:10px;align-items:center;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px}#outletRpt .bar:hover,#outletRpt .bar.on{background:#eef2ff}#outletRpt .bar i{display:block;height:14px;border-radius:99px;background:linear-gradient(90deg,#818cf8,#4f46e5)}#outletRpt .tr{display:flex;gap:3px;align-items:flex-end;height:150px;overflow-x:auto}#outletRpt .tr div{flex:1;min-width:14px;text-align:center;font-size:9px;color:#64748b}#outletRpt .tr i{display:block;background:#10b981;border-radius:4px 4px 0 0}#outletRpt .mx{overflow:auto;max-height:420px}#outletRpt table{border-collapse:separate;border-spacing:0;font-size:11px;width:100%}#outletRpt th,#outletRpt td{padding:6px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #f1f5f9}#outletRpt th{position:sticky;top:0;background:#f8fafc}#outletRpt th:first-child,#outletRpt td:first-child{position:sticky;left:0;text-align:left;background:#fff;font-weight:700}#outletRpt th:first-child{z-index:2}';
+        document.head.appendChild(st);
+        el.onclick = e => {
+          const t = e.target.closest('[data-p],[data-m],[data-o],[data-csv]'); if (!t) return;
+          if (t.dataset.csv) return orCsv();
+          if (t.dataset.p) OR.p = t.dataset.p;
+          if (t.dataset.m) { if (!OR.months.delete(t.dataset.m)) OR.months.add(t.dataset.m); }
+          if (t.dataset.o) OR.outlet = OR.outlet === t.dataset.o ? '' : t.dataset.o;
+          outletReport();
+        };
+        el.onchange = e => { OR[e.target.dataset.f] = e.target.value; outletReport(); };
+      }
+      const all = state.rawData || []; if (!all.length) { el.textContent = 'Sync the Sales report to see outlet-wise sales.'; return; }
+      if (OR.data !== all) {
+        OR.data = all; const d = new Set(), c = new Set(); for (const r of all) { d.add(r.date); c.add(r.category); }
+        OR.dates = [...d].sort(); OR.cats = [...c].sort(); OR.months = new Set([OR.dates[OR.dates.length - 1].slice(0, 7)]); OR.outlet = '';
+      }
+      const max = OR.dates[OR.dates.length - 1], shift = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+      const n = { '1d': 1, '3d': 3, '7d': 7, '30d': 30 }[OR.p];
+      let from = n ? shift(max, 1 - n) : OR.from || OR.dates[0], to = n ? max : OR.to || max;
+      const byMonth = OR.p === 'month', ms = [...OR.months].sort();
+      const inNow = byMonth ? d => OR.months.has(d.slice(0, 7)) : d => d >= from && d <= to;
+      const len = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1, pFrom = shift(from, -len), pTo = shift(from, -1);
+      const outs = new Map(), days = new Set(); let total = 0;
+      for (const r of all) {
+        if (OR.cat && r.category !== OR.cat) continue;
+        const now = inNow(r.date), prev = !byMonth && r.date >= pFrom && r.date <= pTo; if (!now && !prev) continue;
+        const v = +r[OR.v] || 0; let o = outs.get(r.store); if (!o) outs.set(r.store, o = { name: r.store, v: 0, prev: 0, d: new Map() });
+        if (now) { o.v += v; total += v; days.add(r.date); o.d.set(r.date, (o.d.get(r.date) || 0) + v); } else o.prev += v;
+      }
+      const list = [...outs.values()].filter(o => o.v).sort((a, b) => b.v - a.v), top = Math.max(1, ...list.map(o => o.v));
+      const dl = [...days].sort(), monthly = dl.length > 31, cols = monthly ? [...new Set(dl.map(d => d.slice(0, 7)))] : dl;
+      const cell = (o, c) => monthly ? dl.reduce((a, d) => a + (d.startsWith(c) ? o.d.get(d) || 0 : 0), 0) : o.d.get(c) || 0;
+      const fmt = v => (OR.v === 'netAmt' ? '৳' : '') + Math.round(v).toLocaleString('en-IN');
+      const sel = list.filter(o => !OR.outlet || o.name === OR.outlet);
+      const trend = cols.map(c => sel.reduce((a, o) => a + cell(o, c), 0)), tMax = Math.max(1, ...trend);
+      const grid = list.map(o => cols.map(c => cell(o, c))), hi = Math.max(1, ...grid.map(g => Math.max(...g, 0)));
+      const lbl = c => monthly ? c : c.slice(8) + '/' + c.slice(5, 7);
+      const btn = (a, k, t, on) => `<button type="button" data-${a}="${k}" class="${on ? 'on' : ''}">${t}</button>`;
+      const growth = o => byMonth || !o.prev ? '' : `<span style="color:${o.v < o.prev ? '#b91c1c' : '#047857'}">${o.v < o.prev ? '▼' : '▲'} ${Math.abs((o.v - o.prev) / Math.abs(o.prev) * 100).toFixed(0)}%</span>`;
+      const k = (t, v) => `<div class="k">${t}<b>${v}</b></div>`;
+      OR.csv = [['Outlet', 'Total', ...cols], ...list.map((o, i) => [o.name, o.v, ...grid[i]])];
+      el.innerHTML = `<div class="row" style="justify-content:space-between"><h2 class="font-bold text-slate-800">Outlet-wise sales report</h2>${btn('csv', 1, 'Export CSV')}</div>
+        <div class="row">${[['1d', 'Last day'], ['3d', 'Last 3 days'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'Months'], ['custom', 'Date range']].map(x => btn('p', x[0], x[1], OR.p === x[0])).join('')}
+        <select data-f="v"><option value="netAmt">Net sales</option><option value="qty" ${OR.v === 'qty' ? 'selected' : ''}>Quantity</option></select>
+        <select data-f="cat"><option value="">All categories</option>${OR.cats.map(c => `<option ${c === OR.cat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select></div>
+        ${byMonth ? `<div class="row">${[...new Set(OR.dates.map(d => d.slice(0, 7)))].reverse().map(m => btn('m', m, m, OR.months.has(m))).join('')}</div>` : ''}
+        ${OR.p === 'custom' ? `<div class="row">From <input type="date" data-f="from" value="${from}"> To <input type="date" data-f="to" value="${to}"></div>` : ''}
+        <div class="row">${k(byMonth ? (ms.join(', ') || 'No month selected') : from + ' to ' + to, fmt(total))}${k('Average per selling day', fmt(total / (dl.length || 1)))}${k('Outlets with sales', list.length)}${k('Top outlet', list[0] ? escapeHtml(list[0].name) : '–')}</div>
+        <div>${list.map((o, i) => `<div class="bar ${OR.outlet === o.name ? 'on' : ''}" data-o="${escapeHtml(o.name)}"><span>${i + 1}. ${escapeHtml(o.name)}</span><span><i style="width:${Math.max(0, o.v / top * 100)}%"></i></span><b style="text-align:right">${fmt(o.v)}</b>${growth(o)}</div>`).join('') || 'No sales in this period.'}</div>
+        <h3 class="font-bold text-sm">${monthly ? 'Month' : 'Date'}-wise trend: ${escapeHtml(OR.outlet || 'all outlets')}</h3>
+        <div class="tr">${cols.map((c, i) => `<div title="${c}: ${fmt(trend[i])}"><i style="height:${Math.max(0, trend[i] / tMax * 120)}px"></i>${lbl(c)}</div>`).join('')}</div>
+        <div class="mx"><table><thead><tr><th>Outlet</th><th>Total</th>${cols.map(c => `<th>${lbl(c)}</th>`).join('')}</tr></thead><tbody>${list.map((o, i) => `<tr><td>${escapeHtml(o.name)}</td><td><b>${fmt(o.v)}</b></td>${grid[i].map(v => `<td style="background:rgba(79,70,229,${(Math.max(0, v) / hi * .35).toFixed(2)})">${fmt(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    }
+    function orCsv() {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + OR.csv.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' })); a.download = 'outlet_sales.csv'; a.click();
+    }
     // ---- Pick Hour analysis (own date range) ----
     const PH = { from: '', to: '', hour: null };
     const escapeHtml = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -10710,7 +10775,7 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
     }
     function colBar() {
       fSummary();
-      if (state.phData !== state.rawData) { state.phData = state.rawData; PH.to = ''; SM.opt = null; pickHour(); sizeMix(); }
+      if (state.phData !== state.rawData) { state.phData = state.rawData; PH.to = ''; outletReport(); }
       let el = document.getElementById('colPick');
       if (!el) {
         el = document.createElement('div'); el.id = 'colPick'; el.className = 'px-4 sm:px-5 py-3 space-y-2';
@@ -15726,8 +15791,8 @@ function finishFileLoaderModal(ok, html) {
   });
 
   /* ===== Sale Analyzer parent: Analyzer | Sale Intelligence | Outlet Recent Sales ===== */
-  let anSub = "analyzer";
-  const SUBS = [["analyzer", "Stock & Sale Analyzer", "tab-analyzer"], ["intel", "Sale Overview", "tab-intel"], ["master", "Filter Master", "tab-intel"], ["contrib", "Sale Contribution", "tab-contrib"], ["recent", "Outlet Recent Sales", "tab-recent"]];
+  let anSub = "intel";
+  const SUBS = [["intel", "Sale Overview", "tab-intel"], ["analyzer", "Stock & Sale Analyzer", "tab-analyzer"], ["master", "Filter Master", "tab-intel"], ["contrib", "Sale Contribution", "tab-contrib"], ["recent", "Outlet Recent Sales", "tab-recent"]];
   function bars() {
     document.querySelectorAll(".an-subbar").forEach(b => {
       b.innerHTML = SUBS.map(s => `<button type="button" class="an-sub ${s[0] === anSub ? "on" : ""}" data-s="${s[0]}">${s[1]}</button>`).join("");
