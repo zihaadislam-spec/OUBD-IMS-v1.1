@@ -9292,6 +9292,12 @@ if(x&&x.nodeType===1){for(var n=x;n&&n!==document.body;n=n.parentElement){var c=
 .sm-bars{min-width:150px}.sm-bars div{height:7px;border-radius:4px;background:#f1f5f9;margin:2px 0}.sm-bars span{display:block;height:100%;border-radius:4px}
 .sm-t{font-style:normal;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}.sm-t.s{background:#fee2e2;color:#b91c1c}.sm-t.o{background:#fef3c7;color:#b45309}.sm-t.b{background:#dcfce7;color:#15803d}
 </style>
+<style id="v66-scale">
+html{font-size:12.5px!important}
+#outletRpt{padding:12px!important}#outletRpt h2{font-size:13px!important}#outletRpt button,#outletRpt select,#outletRpt input,#outletRpt summary{font-size:11px!important;padding:4px 9px}
+#outletRpt .k{flex:1 1 130px;padding:6px 11px;font-size:10px}#outletRpt .k b{font-size:14px}
+#outletRpt .bar{font-size:10.5px;padding:2px 6px;gap:8px}#outletRpt .bar i{height:9px}#outletRpt .tr{height:130px}#outletRpt table{font-size:10px}#outletRpt th,#outletRpt td{padding:4px 7px}
+</style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-800">
 
@@ -10862,9 +10868,9 @@ function sizeRatio(map){const e=Object.entries(map).filter(x=>x[1]>0);if(!e.leng
           const on = chosen.length > 0, sum = on ? chosen.reduce((x, o) => x + o.v, 0) : total;
           const nd = on ? dl.filter(d => chosen.some(o => o.d.has(d))).length : dl.length;
           const period = byMonth ? (ms.join(', ') || 'No month selected') : from + ' to ' + to;
-          return k(period + (on ? ' · selected' : ''), fmt(sum)) + k('Average per selling day', fmt(sum / (nd || 1))) + k(on ? 'Selected outlets' : 'Outlets with sales', sel.length) + k(on && chosen.length === 1 ? 'Outlet' : 'Top outlet', sel[0] ? escapeHtml(sel[0].name) : '–');
+          return k(period + (on ? ' · selected' : ''), fmt(sum)) + k('Average per selling day', fmt(sum / (nd || 1))) + k('Outlets share %', (total ? sum / total * 100 : 0).toFixed(1) + '%') + k(on ? 'Selected outlets' : 'Outlets with sales', sel.length) + k(on && chosen.length === 1 ? 'Outlet' : 'Top outlet', sel[0] ? escapeHtml(sel[0].name) : '–');
         })()}</div>
-        <div>${list.map((o, i) => `<div class="bar ${OR.sel.has(o.name) ? 'on' : ''}" data-o="${escapeHtml(o.name)}"><span>${i + 1}. ${escapeHtml(o.name)}</span><span><i style="width:${Math.max(0, o.v / top * 100)}%"></i></span><b style="text-align:right">${fmt(o.v)}</b>${growth(o)}</div>`).join('') || 'No sales in this period.'}</div>
+        <div>${list.map((o, i) => `<div class="bar ${OR.sel.has(o.name) ? 'on' : ''}" data-o="${escapeHtml(o.name)}"><span>${i + 1}. ${escapeHtml(o.name)}</span><span><i style="width:${Math.max(0, o.v / top * 100)}%"></i></span><b style="text-align:right">${fmt(o.v)}</b><span style="color:#4338ca;font-weight:700" title="Share of total">${total ? (o.v / total * 100).toFixed(1) : '0.0'}%</span></div>`).join('') || 'No sales in this period.'}</div>
         <h3 class="font-bold text-sm">${monthly ? 'Month' : 'Date'}-wise trend: ${escapeHtml(!picked.length ? 'all outlets' : picked.length > 3 ? picked.length + ' outlets' : picked.join(', '))}</h3>
         ${chart}
         <div class="mx"><table><thead><tr><th>Outlet</th><th>Total</th>${cols.map(c => `<th>${lbl(c)}</th>`).join('')}</tr></thead><tbody>${list.map((o, i) => `<tr><td>${escapeHtml(o.name)}</td><td><b>${fmt(o.v)}</b></td>${grid[i].map(v => `<td style="background:rgba(79,70,229,${(Math.max(0, v) / hi * .35).toFixed(2)})">${fmt(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -17063,7 +17069,7 @@ function periods(){var out=[];
   else mm.forEach(function(m){ys.forEach(function(y){out.push({n:MN[m-1]+' '+y,r:[span(y,m)]})})})}
  else if(S.mode==='day'){var ms=[...S.pick.wm].sort();if(ms.length)WD.forEach(function(w){if(!dOff.has(w))out.push({n:DN[w],wd:w,r:ms.map(function(m){return[m+'-01',m+'-31']})})})}
  else S.custom.forEach(function(c,i){if(c.a&&c.b)out.push({n:'R'+(i+1)+': '+c.a.slice(5)+' → '+c.b.slice(5)+' '+c.b.slice(0,4),r:[[c.a,c.b]]})});
- return out.slice(0,16)}
+ return out}
 function chip(k,v,t){return'<button type="button" data-k="'+k+'" data-v="'+v+'" class="'+(S.pick[k].has(v)?'on':'')+'">'+t+'</button>'}
 function summary(k){var n=S.list[k].length,off=S.off[k]?S.off[k].size:0,on=S.list[k].filter(function(x){return!(S.off[k]&&S.off[k].has(x))});
  return!off?'All':!on.length?'None':on.length===1?on[0]:on.length+' of '+n}
@@ -17097,7 +17103,7 @@ function draw(){
  function movers(t,list){return'<div class="sc-k"><small>'+t+'</small>'+(list.map(function(o){var d=last(o)-first(o);return'<p><span>'+esc(o[0])+'</span><span class="'+(d<0?'dn':'up')+'">'+(d>0?'+':'')+f(d)+'</span></p>'}).join('')||'<p>None</p>')+'</div>'}
  box.innerHTML=head+'<div class="sc-r sc-tabs">'+[['week','Weeks of a month'],['year','Months across years'],['custom','Custom date ranges'],['day','Day names']].map(function(m){return'<button type="button" data-mode="'+m[0]+'" class="'+(S.mode===m[0]?'on':'')+'">'+m[1]+'</button>'}).join('')+'</div><div class="sc-card">'+build+'</div>'
  +'<div class="sc-r">'+['outlet','category','midSubCat','subCat'].map(dd).join('')+'<select data-s="g">'+Object.keys(DIM).map(function(k){return'<option value="'+k+'" '+(S.g===k?'selected':'')+'>Group by '+DIM[k].toLowerCase()+'</option>'}).join('')+'</select><select data-s="v"><option value="qty">Quantity</option><option value="netAmt" '+(S.v==='netAmt'?'selected':'')+'>Net amount</option></select><button type="button" data-csv="1">Export CSV</button></div>'
- +(n?'<div class="sc-g">'+P.map(function(p,i){return'<div class="sc-k" style="border-top:3px solid '+colour(i)+'"><small>'+esc(p.n)+'</small><b>'+(tot[i]?f(tot[i]):'No data')+'</b>'+(!tot[i]?'':prev(i)<0?'<i>starting point</i>':pct(tot[i],tot[prev(i)])+' <i>vs previous</i>')+(note[i]?'<i class="nt">'+note[i]+'</i>':'')+'<u style="width:'+Math.max(0,tot[i]/max*100)+'%;background:'+colour(i)+'"></u></div>'}).join('')+'</div>'
+ +(n?'<div class="sc-g sc-periods">'+P.map(function(p,i){return'<div class="sc-k" style="border-top:3px solid '+colour(i)+'"><small>'+esc(p.n)+'</small><b>'+(tot[i]?f(tot[i]):'No data')+'</b>'+(!tot[i]?'':prev(i)<0?'<i>starting point</i>':pct(tot[i],tot[prev(i)])+' <i>vs previous</i>')+(note[i]?'<i class="nt">'+note[i]+'</i>':'')+'<u style="width:'+Math.max(0,tot[i]/max*100)+'%;background:'+colour(i)+'"></u></div>'}).join('')+'</div>'
  +(n>1?'<div class="sc-g">'+movers('Top gainers (first → last period)',by.filter(function(o){return last(o)>first(o)}).slice(0,5))+movers('Top decliners',by.filter(function(o){return last(o)<first(o)}).slice(-5).reverse())+'</div>':'')
  +'<div class="sc-t"><table data-nofilter="1"><thead><tr><th>'+DIM[S.g]+'</th>'+P.map(function(p,i){return'<th style="color:'+colour(i)+'">'+esc(p.n)+'</th>'}).join('')+(n>1?'<th>Change</th><th>Growth</th>':'')+'</tr></thead><tbody>'+rows.slice(0,300).map(function(o){var m=Math.max(1,...o.slice(1));return'<tr><td>'+esc(o[0])+'</td>'+o.slice(1).map(function(v,i){return'<td>'+(tot[i]?f(v):'–')+'<u style="width:'+Math.max(0,v/m*100)+'%;background:'+colour(i)+'"></u></td>'}).join('')+(n>1?'<td>'+f(last(o)-first(o))+'</td><td>'+pct(last(o),first(o))+'</td>':'')+'</tr>'}).join('')+'</tbody></table></div>':'<p>Choose at least one period.</p>');
  if(key){var d=box.querySelector('[data-dd="'+key+'"]');d.open=true;d.querySelector('.sc-l').scrollTop=top}}
@@ -17113,7 +17119,7 @@ new IntersectionObserver(function(e){if(e[0].isIntersecting&&(!box.firstChild||S
 /* multi-select panel lives on <body>, so redrawing the comparison never closes it */
 var pop=document.createElement('div');pop.id='msPop';pop.hidden=true;document.body.appendChild(pop);
 function trig(){return box.querySelector('[data-ms="'+cur+'"]')}
-function place(){var t=trig();if(!t||!t.offsetParent)return shut();var r=t.getBoundingClientRect(),w=Math.min(290,innerWidth-16),below=innerHeight-r.bottom-14,above=r.top-14,up=below<320&&above>below;
+function place(){var t=trig();if(!t||!t.offsetParent)return shut();var r=t.getBoundingClientRect(),w=Math.min(230,innerWidth-16),below=innerHeight-r.bottom-14,above=r.top-14,up=below<320&&above>below;
  pop.style.width=w+'px';pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.maxHeight=Math.max(220,Math.min(420,up?above:below))+'px';
  pop.style.top=up?'auto':(r.bottom+6)+'px';pop.style.bottom=up?(innerHeight-r.top+6)+'px':'auto';t.setAttribute('aria-expanded','true')}
 function sync(){var off=S.off[cur],q=pop.querySelector('input[type=search]').value.toLowerCase(),shown=0;
@@ -17442,5 +17448,14 @@ function watch(){var d=f.contentDocument;if(!d||!d.body||d.oneDateSeen)return;d.
 f.addEventListener('load',watch);watch();
 });
 </script>
+<style id="v66-fit">
+#cmpBox .sc-periods{display:flex!important;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}#cmpBox .sc-periods>.sc-k{flex:0 0 150px}
+#cmpBox .sc-t{overflow-x:auto!important}#cmpBox .sc-t table{width:max-content;min-width:100%}
+#msPop{font-size:11px!important;padding:8px!important;border-radius:11px!important}
+#msPop input[type=search]{height:28px!important;min-height:0!important;font-size:11px!important;padding:0 8px!important;border-width:1px!important}
+#msPop button{font-size:10.5px!important;height:auto!important;min-height:0!important;padding:3px 8px!important}
+#msPop label,#msPop .ms-o{padding:3px 6px!important;gap:7px!important;font-size:11px!important;line-height:1.3!important;min-height:0!important;margin:0!important}
+#msPop input[type=checkbox]{width:13px!important;height:13px!important;margin:0!important}#msPop .ms-n{font-size:10px!important}
+</style>
 </body>
 </html>
